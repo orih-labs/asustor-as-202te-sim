@@ -1,0 +1,17 @@
+# downloaded firmware / proprietary vendor binaries (never commit)
+X86_*.img
+X64_*.img
+*.img
+extracted/
+builtin_root/
+sysroot/
+sim/sysroot/
+sim/sysroot_update/
+sim/tools/qemu/
+sim/tools/proot/
+sim/tools/__pycache__/
+__pycache__/
+*.pyc
+*.deb
+*.out
+*.strace
