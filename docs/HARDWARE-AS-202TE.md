@@ -18,3 +18,11 @@
   outra função — medir tensões com multímetro antes de encostar o adaptador.
 - Nunca conectar VCC do adaptador; FT232 em 3,3 V; começar somente com
   RX+GND, um pino por vez, 115200 8N1.
+
+## Correção (confirmado pelo usuário)
+- **CON3 é o conector do painel frontal**, não UART. Descartar CON3 para o
+  console serial.
+- O candidato a UART/console continua sendo o **J1 (2×4, 8 pinos)**, ainda
+  sem pinagem publicada; CON8 (footprint de 4 pads) e outros headers da placa
+  ficam como candidatos alternativos caso o J1 não apresente tráfego de
+  console no boot.
