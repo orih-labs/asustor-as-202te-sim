@@ -125,3 +125,22 @@ Próximos usos práticos dessas fontes:
    para um kernel moderno, obtendo acesso MTD à SPI NOR no Linux.
 3. Usar `LD_PRELOAD`/mocks estilo rgsilva para o L2/L3 (já aplicado em parte
    no nosso simulador; próximo: mock de MTD para validar escrita MFH).
+
+## Pinagem do UART / serial nos guias ASUSTOR (nota)
+
+Nenhum guia publica a pinagem do header UART do **AS-202TE**. O que existe:
+- `mafredri/asustor_as-6xxt` issue #3 (https://github.com/mafredri/asustor_as-6xxt/issues/3):
+  headers sem rótulo claro; no AS-604T o `J6` teria pinout `TX, GND, RX, VCC`
+  (o próprio autor diz que pode ter trocado TX/RX); AS6204T seria J2/J3 (incerto);
+  AS1002T tem UART TTL 3,3 V; o adaptador original da ASUSTOR usa MAX3232/TRS3232
+  (conversão RS-232), mas os pinos da placa são **TTL 3,3 V** (medido 3,3 V por
+  outro usuário). Alguém relata ter **queimado a porta serial de um AS1002T**
+  usando adaptador USB-TTL com pinout/tensão errada.
+- `ruza.eu` (AS3102T): só informa `ttyS0` 115200 8N1, sem pinout do header.
+- `rgsilva.com`: não documenta pinout.
+- Reddit (modelos AMD novos, ex. FS6806X): header 4 pinos
+  `RX, GND, TX, VCC`, 3,3 V — não vale para o AS-202TE.
+- Conclusão: para o AS-202TE (J1 2x4, 1 GND conhecido) o mapeamento
+  TX/RX/GND precisa ser feito por medição + captura somente-leitura, com
+  adaptador em 3,3 V e sem conectar VCC; o histórico de queima recomenda
+  resistor em série e nunca ligar o TX do adaptador antes de achar o TX da placa.
