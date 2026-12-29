@@ -63,3 +63,33 @@ Fontes analisadas:
 - Isso não muda o `check_fw_valid` (já validado), mas deixa o mock mais
   fiel para o fluxo de update (`Lookup_Nas_Property`/`Disk_Info`) e para
   eventual VM L3.
+
+## rgsilva/asustor-tools
+
+Repositório: https://github.com/rgsilva/asustor-tools (clone analisado em
+`/tmp/opencode/asustor-tools`, commit `b4b7d4e`).
+
+Conteúdo: apenas `fan-control.c`, `build.sh` e `README.md`. É uma ferramenta
+de controle de ventoinha (curva temperatura→PWM) para o AS3104T (ADM ≥4.0.0),
+não um simulador. Usa símbolos das libs proprietárias da ASUSTOR via
+`extern`:
+- `Hal_Fan_Get_Raw_Value`, `Hal_Fan_Set_Raw_Value` (libnhal)
+- `Hal_Sensor_Get_Thermal_Status` (`_Z29Hal_Sensor_Get_Thermal_Status18HAL_EN_SENSOR_TYPERi`)
+- `Hal_Disk_Get_Temperature`, `Get_Disk_Device_Name`
+  (`_Z20Get_Disk_Device_NameiiPc`)
+
+`build.sh` compila com `gcc` (no container Ubuntu 20.04 do autor) linkando
+contra **todas** as libs do NAS montadas em `/mnt/lib` (`libnhal.so`,
+`libnasman.so`, `libndal.so`, `libmfh` não está na lista, etc.). O README
+explica que o código é livre para uso com crédito.
+
+### Relevância para o AS-202TE
+- Confirma o padrão de ABI/exportação das libs ASUSTOR (`Hal_*`, `Ndal_*`,
+  `Lookup_Nas_*`) que já estamos mapeando no initramfs 3.5.9.
+- Sugere uma via prática para construir helpers/preloads **i386** (nosso
+  caso) mais tarde: usar um container/toolchain i386 com as libs do ADM
+  3.5.9 como sysroot (ou compilar estático com `-nostdlib`), permitindo
+  implementar o mock de MTD (`LD_PRELOAD`) e o controle de fan/LED no Alpine.
+- No AS-202TE o fan/LED do ADM 3.5.9 também envolve o driver USB `au6004t.ko`
+  e `fanctrl`/`ledctrl`; a API `libnhal` pode não ser idêntica à do AS3104T
+  (ADM 4.x). Validar em runtime antes de reutilizar.
