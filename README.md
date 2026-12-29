@@ -27,6 +27,8 @@ modern kernel), keeping the internal disks intact and booting from USB.
   (rgsilva.com part 1/2, openHC, mologie, asustor-kbl, hardware).
 - `docs/PRIOR-ART.md` — levantamento de trabalhos anteriores de RE em NAS
   ASUSTOR (mologie, liwei/*, openHC, mafredri/*, rgsilva, ruza.eu).
+- `docs/MODIFIED-FIRMWARE-PLAN.md` — análise de alterar o firmware para boot
+  externo (kexec/USB) e para habilitar HDMI no boot.
 - `sim/tools/fwimg.py` — parse/verify/build/sidecar for ASUSTOR ADM `.img`.
 - `sim/tools/mfhtool.py` — CEFDK Master Flash Header verifier/re-signer
   (0x1e0 bytes + SHA-256, 4 copies, magic 0xDEADD00D, no RSA).
