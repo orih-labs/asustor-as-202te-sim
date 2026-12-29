@@ -22,3 +22,8 @@
 - L3 (QEMU system): instalar/extrair `qemu-system-i386` e validar boot do
   bootstrap+Alpine em VM.
 - Hardware: pinagem do J1 (2x4, 1 GND), loopback FT232, captura serial 115200.
+
+- Repositório GitHub criado e sincronizado em
+  https://github.com/orih-labs/asustor-as-202te-sim (público).
+- Tentativa de mock de disco/volume via `.nas.summary` (offsets 0x0c/0x10)
+  não destravou a extração ainda; detalhe em `docs/L2.md`.
