@@ -38,3 +38,11 @@
   oficiais (0x3a18 / 0xee0 / 0xff0).
 - Scripts adicionados: `scripts/prepare_update_sysroot.sh`,
   `scripts/make_seed_shm.py` atualizado.
+
+- MTD mock (LD_PRELOAD i386 freestanding) implementado em `sim/mtdmock/fakemtd.c`;
+  com MFH sintético em 0x80000 o `fwupdate` real passou "Failed to read MFH!",
+  escreveu blocos de 64 KB na flash simulada e falhou depois em
+  `oflash_seek: new offset (0x40805428) out of partition region!` (falta a
+  tabela de partições real do MFH).
+- Confirmado pelo binário real: MFH em **0x80000**, 4 cópias de 0x200, dword0
+  de cada cópia = 1, SHA-256 em +0x1e0.
