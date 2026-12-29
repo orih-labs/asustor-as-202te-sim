@@ -10,12 +10,20 @@ SIM="$(dirname "$HERE")"
 ROOT="$(cd "$1" && pwd)"
 shift
 SHM="$(mktemp -d /dev/shm/fwsim.XXXXXX)"
-trap 'rm -rf "$SHM"' EXIT
+cleanup() {
+  chmod -R u+rwX "$SHM" 2>/dev/null || true
+  if [ -n "${SIM_CAPTURE_SHM:-}" ]; then
+    mkdir -p "$SIM_CAPTURE_SHM"
+    cp -a "$SHM"/. "$SIM_CAPTURE_SHM"/ 2>/dev/null || true
+  fi
+  rm -rf "$SHM"
+}
+trap cleanup EXIT
 SEED="${SIM_SHM_SEED:-$SIM/seed/shm}"
-cp "$SEED/.nas.summary" "$SEED/.nas.diskstat" "$SEED/.nas.partstat" "$SHM/"
-chmod 444 "$SHM"/.nas.*
+cp -a "$SEED"/. "$SHM"/
+chmod 444 "$SHM"/.nas.* 2>/dev/null || true; chmod 666 "$SHM"/HALINFO 2>/dev/null || true
 export LD_LIBRARY_PATH="$SIM/tools/proot/root/usr/lib/x86_64-linux-gnu"
 "$SIM/tools/proot/root/usr/bin/proot" \
-  -r "$ROOT" -w / \
+  -0 -r "$ROOT" -w / \
   -b "$SHM:/dev/shm" \
   /usr/bin/qemu-i386 "$@"

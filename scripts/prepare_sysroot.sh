@@ -23,5 +23,10 @@ if [ -x "$ROOT/sim/tools/qemu/root/usr/bin/qemu-i386" ]; then
   chmod 755 "$SYS/usr/bin/qemu-i386"
 fi
 python3 "$ROOT/scripts/make_seed_shm.py" "$ROOT/sim/seed/shm"
-cp "$ROOT/sim/seed/shm"/.nas.* "$SYS/dev/shm/"
+cp -a "$ROOT/sim/seed/shm"/. "$SYS/dev/shm/" 2>/dev/null || true
+chmod 444 "$SYS"/dev/shm/.nas.* 2>/dev/null || true
+if [ -x "$ROOT/sim/tools/qemu/root/usr/bin/qemu-i386" ] && [ -x "$ROOT/sim/tools/proot/root/usr/bin/proot" ]; then
+  "$ROOT/scripts/make_seed_shm.py" "$ROOT/sim/seed/shm" >/dev/null
+  "$ROOT/sim/tools/sandbox.sh" "$SYS" /bin/busybox --install -s >/dev/null 2>&1 || true
+fi
 echo "OK: sysroot=$SYS"

@@ -27,3 +27,14 @@
   https://github.com/orih-labs/asustor-as-202te-sim (público).
 - Tentativa de mock de disco/volume via `.nas.summary` (offsets 0x0c/0x10)
   não destravou a extração ainda; detalhe em `docs/L2.md`.
+
+- Fluxo `fwupdate fwupdate` avançou até a gravação na flash simulada:
+  extração do tar em `/volmain/.@tmp`, `rcK`, `/proc/mtd_access`, detecção
+  fake de `/sys/class/mtd/mtd0` (`s25fl129p1`) e parada em
+  `ioctl(MEMGETINFO)` do `/dev/mtd0` regular. Mocks necessários:
+  `HALINFO`, semáforos, `proot -0`, applets busybox, `/volmain/.@tmp`.
+- Análise do blog rgsilva.com (partes 1 e 2) documentada em
+  `docs/RESEARCH-NOTES.md` e mocks de shared memory ajustados aos tamanhos
+  oficiais (0x3a18 / 0xee0 / 0xff0).
+- Scripts adicionados: `scripts/prepare_update_sysroot.sh`,
+  `scripts/make_seed_shm.py` atualizado.

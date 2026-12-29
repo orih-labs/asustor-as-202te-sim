@@ -23,6 +23,8 @@ modern kernel), keeping the internal disks intact and booting from USB.
 - `docs/L2.md` — deep RE notes: official `.img` format, embedded MD5 rule,
   MFH format, `fwupdate` CLI and exit codes, quirks, tests.
 - `docs/STATUS.md` — current status / open items.
+- `docs/RESEARCH-NOTES.md` — análise comparativa de fontes externas
+  (rgsilva.com part 1/2, openHC, mologie, asustor-kbl, hardware).
 - `sim/tools/fwimg.py` — parse/verify/build/sidecar for ASUSTOR ADM `.img`.
 - `sim/tools/mfhtool.py` — CEFDK Master Flash Header verifier/re-signer
   (0x1e0 bytes + SHA-256, 4 copies, magic 0xDEADD00D, no RSA).
@@ -36,6 +38,8 @@ modern kernel), keeping the internal disks intact and booting from USB.
   `sim/tools/` without root.
 - `scripts/prepare_sysroot.sh` — rebuilds `sim/sysroot` from the official
   `X86_3.5.9.RWM1.img`.
+- `scripts/prepare_update_sysroot.sh` — creates `sim/sysroot_update` for
+  `fwupdate fwupdate` flow tests.
 - `sim/seed/shm/` — synthetic `.nas.summary/.nas.diskstat/.nas.partstat` mocks.
 
 ## Quick start (L2)
