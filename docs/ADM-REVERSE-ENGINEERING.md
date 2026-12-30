@@ -15,6 +15,70 @@ No vendor binaries, modules, rootfs files or firmware images are committed to
 this repository. Analysis was done offline with `strings`, `readelf`, `nm`
 and `objdump -d`; all extracted files stay outside git.
 
+## Credits and relationship to prior work
+
+This document is a synthesis and AS-202TE-specific cross-check, not a claim
+that all findings are original. Several pieces were already published or
+available in earlier work; credit and references:
+
+- **ASUSTOR official firmware and GPL kernel source**: the analysis uses the
+  official `X86_3.5.9.RWM1.img` (ASUSTOR download server; SHA-256 in the
+  project README) and the ASUSTOR Linux 3.4.26 source tree mirrored by
+  **liwei/asustor-linux-3.4.26**
+  (https://github.com/liwei/asustor-linux-3.4.26). The GPL drivers there
+  (`e1000` PHY patch, `intelce_gpio`, `ce5300-gpio`, `i2c-pxa-pci`,
+  `ce5xx_spi_flash`, `intelce_wdt`, `etxhci*`, `arch/x86/pci/
+  intel_media_proc_gen3.c`) are the primary source for the controller
+  details in section 2.
+- **liwei/asustor-kbl** (https://github.com/liwei/asustor-kbl): kexec
+  bootstrap for AS-204TE, ASUSTOR 3.4.26 patches/defconfig and the e1000
+  PHY-mode change; our stage-1 bootstrap and QEMU tests build on it.
+- **liwei/asustor-xpenology** (https://github.com/liwei/asustor-xpenology):
+  copy of the GPL CE5300/CE2600 SPI flash driver (`ce5xx_spi_flash.c`,
+  `ce5xx_spi_slv.{c,h}`) used in the SPI note in section 2.5.
+- **openHC — CE5310/CE5335 on modern Linux**
+  (https://telaak.dev/openHC/, https://github.com/The1TrueJoe/openHC):
+  prior art for running Linux 7.x on the CE5300 family, including CEFDK/MFH,
+  UART, `gpio-intelce`, PXA I2C, `pwm-ce5300`, `spi-ea-ce5xx`, e1000 and
+  SGX545. The board is different (Control4, no SATA/AS-202TE), so this
+  project still has to validate AS-202TE-specific paths.
+- **mologie — "Reviving an ASUSTOR NAS" (AS-202T)**
+  (https://mologie.github.io/blog/hardware/2018/03/01/reviving-an-asustor-nas.html):
+  early work on the AS-202T/AS-202TE family `.img`, mini-OS, `fwupdate`,
+  `libnasman`/`libmfh` and the warning that no documented recovery method
+  exists. Our L2 simulator and flash-layout analysis build on this.
+- **rgsilva.com — ASUSTOR ADM reverse engineering (AS3104T, parts 1 and 2)**
+  (https://rgsilva.com/blog/running-my-nas-os-on-a-vm-part-1/ and
+  https://rgsilva.com/blog/running-my-nas-os-on-a-vm-part-2/) and
+  **rgsilva/asustor-tools** (https://github.com/rgsilva/asustor-tools):
+  prior RE of shared memories (`.nas.summary` `0x3a18`, `.nas.diskstat`
+  `0xee0`, `.nas.partstat` `0xff0`), VM/LD_PRELOAD techniques and the
+  `libnhal` fan-control API. Those shared-memory sizes were independently
+  checked against our ADM 3.5.9 binaries.
+- **mafredri/asustor_as-6xxt** (https://github.com/mafredri/asustor_as-6xxt),
+  **mafredri/asustor-platform-driver**
+  (https://github.com/mafredri/asustor-platform-driver) and
+  **mafredri/lcm** (https://github.com/mafredri/lcm): reference for
+  ASUSTOR LED/button/fan platform drivers and LCM protocol on other models
+  (AS-6xx/AS31xx; not CE5300/AS-202TE).
+- **ruza.eu — AS3102T to Debian 13**
+  (https://ruza.eu/articles/asustor-as3102t-debian.html): reference for
+  replacing `emboardmand` with userland scripts and handling fan/LEDs on
+  another ASUSTOR model.
+- **This repository's earlier notes**:
+  `docs/PRIOR-ART.md` (literature survey), `docs/RESEARCH-NOTES.md`
+  (rgsilva/openHC comparisons and shared-memory offsets),
+  `docs/L2.md` (image/MFH/fwupdate RE), `docs/serial-console/`
+  (decoded boot log and hardware log lines) and `docs/BOOTSTRAP.md`
+  (stage-1/bootstrap/Alpine chain).
+
+Contributions specific to this document: tying the ADM 3.5.9 userland
+binaries/libraries to the AS-202TE board paths (LM63/RTC/MSR/GPIO/buttons,
+`asleddrv` `/proc/asled`, `au6004t`, `fanctrl`/`ecctrl`/`emboardmand`),
+the initramfs service and recovery/FU graph, storage/volume and shared-memory
+inventory from `libnasman`/`libgeneral`/`libndal`, the lighttpd/portal/auth
+map, and the Alpine kernel/module gap analysis.
+
 ## 1. Boot flow and service graph
 
 ### 1.1 From CEFDK to BusyBox init
@@ -383,7 +447,10 @@ from the ADM root shell (`cat /proc/mdstat`, `mdadm --detail /dev/md0`,
 ### 3.3 Shared memory and semaphores
 
 - POSIX shared memory uses `/dev/shm/<name>` via `shm_open`/`mmap`
-  (`Create_Share_Memory` uses `O_CREAT|O_RDWR`, mode `0744`).
+  (`Create_Share_Memory` uses `O_CREAT|O_RDWR`, mode `0744`). The
+  `.nas.summary`/`.nas.diskstat`/`.nas.partstat` sizes and base offsets were
+  first documented for an AS3104T by rgsilva (see credits above) and were
+  re-checked here against the ADM 3.5.9 binaries.
 - `nasmand` creates:
   - `.nas.summary` — `0x3a18` bytes (14872): `_T_NAS_PROP_`/`_T_NAS_STAT_`
     state (the firmware copies the property block at `+0x0c`; see

@@ -127,6 +127,12 @@ Next practical uses of those sources:
 3. Use LD_PRELOAD/mocks in the style of rgsilva for L2/L3 (already partially
    applied in our simulator; MTD mock completed and used by `l2update.py`).
 
+## This project's own RE map
+
+`docs/ADM-REVERSE-ENGINEERING.md` consolidates what was confirmed/added on
+top of the work above for the AS-202TE (boot/service graph, hardware control
+paths, storage/shared memory, web/auth, update/recovery and Alpine gaps).
+
 ## UART / serial pinout in ASUSTOR guides (note)
 
 No guide publishes the UART header pinout for the **AS-202TE**. What exists:
