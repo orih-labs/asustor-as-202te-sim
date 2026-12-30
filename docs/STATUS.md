@@ -40,6 +40,9 @@
     3.6.0.RAAA `.img` with bootstrap kernel/initramfs accepted and written by
     real `fwupdate` into fake flash, with correct new offsets, autoscript and
     POSIX `cksum` bootprop values — **PASS**.
+  - `scripts/test_alpine_l3.sh`: full QEMU chain bootstrap -> kexec -> Alpine
+    Linux **3.25.1 x86** (`7.3.9-0-lts`) + initramfs-lts -> ext4 root
+    partition -> userspace marker on ttyS0 — **PASS** (~25 s).
   - `fwimg.py` sidecar `.cksum` generation fixed to use real POSIX `cksum`
     (not zlib crc32).
 - `docs/L2.md` documents the whole L2 stack, MFH format, reconstructed flash
@@ -62,11 +65,12 @@
 - HDMI boot console still requires a custom kernel display/fbcon port
   (stock kernel lacks fbcon/simplefb; SMD/GDL modules are proprietary and
   loaded late in Media mode).
-- Prepare the actual **Alpine USB** (target modern kernel + rootfs) and test
-  the full stage-1 -> Alpine boot in QEMU (L3 currently validates stage 1 and
-  kexec handoff using the official ADM kernel as stage 2).
+- Full QEMU chain to Alpine 3.25.1 userspace is **PASS**. Remaining offline:
+  build a production-ready Alpine USB image/system config (OpenRC, network,
+  SSH, storage, persistence, fan/LED support) and validate on real hardware
+  after the flash dump.
 - Note: the rebuilt 3.4.26 kernel works direct in QEMU and as kexec stage 1,
   but hangs in QEMU if used itself as the kexec stage-2 target; the official
-  ADM kernel works as stage 2. See `docs/BOOTSTRAP.md`.
+  ADM kernel and Alpine 7.3.9 kernel work as stage 2. See `docs/BOOTSTRAP.md`.
 - Do **not** write real SPI flash until a full dump/backup and recovery path
   are proven.

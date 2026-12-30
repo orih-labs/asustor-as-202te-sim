@@ -24,6 +24,7 @@ sim/
 bootstrap/                  <- stage-1 init script + modern-gcc patch set
 scripts/build_bootstrap.sh  <- build stage-1 bzImage + external initramfs
 scripts/test_bootstrap_l3.sh<- QEMU USB scan + kexec handoff test
+scripts/test_alpine_l3.sh   <- full QEMU chain to Alpine 3.25.1 x86 userspace
   sysroot/, sysroot_update/ <- extracted ADM initramfs + mocks (gitignored)
 ```
 
@@ -101,10 +102,12 @@ See `docs/L2.md` for the full details.
 - QEMU i386 test (`scripts/test_bootstrap_l3.sh`): synthetic 64 MB ext4 USB
   labelled `BOOTUSB` with the official ADM 3.4.26 kernel as stage 2; **PASS**
   (USB enumeration, ext4 mount, kexec load/jump, stage-2 marker).
-- Pending: build the actual Alpine USB (modern i386 kernel + rootfs) and boot
-  it through the same QEMU path to a login prompt. QEMU does not emulate CEFDK
-  quirks (e820, copy window, `pci=realloc,nocrs`); final validation must still
-  happen on hardware over the serial console.
+- `scripts/test_alpine_l3.sh`: full QEMU chain bootstrap -> kexec -> Alpine
+  **3.25.1 x86** (`vmlinuz-lts` 7.3.9-0-lts + modified `initramfs-lts` with
+  sd_mod/ext4 from modloop-lts) -> ext4 root partition -> userspace marker on
+  ttyS0 — **PASS** (~25 s with EHCI USB). QEMU does not emulate CEFDK quirks
+  (e820, copy window, `pci=realloc,nocrs`); final validation must still happen
+  on hardware over the serial console.
 
 ## Current state / readiness criteria
 
@@ -118,7 +121,7 @@ See `docs/L2.md` for the full details.
 | Real serial console | decoded (115200 8N1 inverted); root shell/RedBoot visible |
 | Full real flash dump | pending (blocked only on interactive serial TX check) |
 | QEMU L3 boot of bootstrap + USB scan + kexec | PASS (stage 2 = official ADM kernel) |
-| Alpine modern kernel/rootfs USB in QEMU | pending |
+| Alpine 3.25.1 x86 full userspace boot in QEMU | PASS (`test_alpine_l3.sh`) |
 | Custom bootstrap `.img` via real fwupdate | PASS (`l2bootstrap.py`) |
 
 **Golden rule:** none of these layers has permission to write to `/dev/mtd*`,

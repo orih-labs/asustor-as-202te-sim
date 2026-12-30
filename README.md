@@ -77,6 +77,9 @@ modern kernel), keeping the internal disks intact and booting from USB.
   `sim/tools/qsys` without root.
 - `scripts/test_bootstrap_l3.sh` — QEMU L3 test: USB ext4 scan + kexec into a
   stage-2 kernel.
+- `scripts/test_alpine_l3.sh` — full QEMU L3 test: bootstrap -> kexec ->
+  Alpine Linux 3.25.1 x86 kernel/initramfs -> ext4 rootfs -> userspace on
+  ttyS0.
 - `sim/seed/shm/` — synthetic `.nas.summary/.nas.diskstat/.nas.partstat`,
   `/HALINFO` and semaphore mocks.
 
@@ -104,11 +107,14 @@ scripts/test_bootstrap_l3.sh
 # 8. custom bootstrap .img accepted/written by the real fwupdate flow
 scripts/build_bootstrap_img.sh
 python3 sim/tools/l2bootstrap.py
+# 9. full L3 chain: bootstrap -> kexec -> Alpine 3.25.1 x86 userspace in QEMU
+scripts/test_alpine_l3.sh
 ```
 
 Expected: `l2test.py` -> `RESULT: ALL PASS`; `l2update.py` -> `RESULT: PASS`;
 `mfhtool.py selftest` -> `selftest: PASS`; `test_bootstrap_l3.sh` ->
-`RESULT: PASS`; `l2bootstrap.py` -> `RESULT: PASS`.
+`RESULT: PASS`; `l2bootstrap.py` -> `RESULT: PASS`; `test_alpine_l3.sh` ->
+`RESULT: PASS` (Alpine 3.25.1 x86 userspace).
 
 ## Key findings
 
@@ -130,7 +136,9 @@ Expected: `l2test.py` -> `RESULT: ALL PASS`; `l2update.py` -> `RESULT: PASS`;
 - USB kexec bootstrap (Linux 3.4.26 `asustor-kbl` patched for gcc 14) builds,
   scans an ext4 USB boot partition by label/UUID, kexecs into a stage-2 kernel
   in QEMU (`test_bootstrap_l3.sh` PASS), and its custom `.img` is accepted and
-  written by real `fwupdate` (`l2bootstrap.py` PASS). See `docs/BOOTSTRAP.md`.
+  written by real `fwupdate` (`l2bootstrap.py` PASS). The full QEMU chain now
+  reaches **Alpine Linux 3.25.1 x86 userspace** on ttyS0
+  (`test_alpine_l3.sh` PASS). See `docs/BOOTSTRAP.md`.
 - Serial console is **inverted TTL UART 115200 8N1** (idle low, start bit
   high); FT232 hardware UART shows garbage, but D2XX bit-bang at 800 kbaud with
   software decode recovers the full boot log.

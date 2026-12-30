@@ -44,8 +44,12 @@
    - Status: the patched stage-1 `bzImage` + external initramfs (`bootstrap/init`,
      USB-by-UUID/label kexec) build cleanly, pass the QEMU L3 test against the
      official ADM kernel as stage 2, and the custom 3.6.0.RAAA `.img` passes
-     the real `fwupdate` update flow in the L2 sandbox. Remaining: build the
-     actual Alpine target kernel/rootfs USB and test that full chain in QEMU.
+     the real `fwupdate` update flow in the L2 sandbox. Full QEMU L3 now also
+     boots **Alpine Linux 3.25.1 x86** (`7.3.9-0-lts` + initramfs + ext4 root)
+     to userspace on ttyS0 (`scripts/test_alpine_l3.sh` PASS). Remaining
+     offline: turn the test Alpine image into a persistent production USB setup
+     (OpenRC/network/SSH/storage/fan/LEDs), then test on real hardware after
+     the flash dump.
 4. **Safety prerequisites:** working serial console + full 16 MB flash dump +
    tested recovery before any write. The serial RX path is working and shows
    the root console/CEFDK/RedBoot shells; the immediate next step is the

@@ -123,9 +123,51 @@ RESULT: PASS
 
 The real updater wrote the new kernel/initramfs at the expected offsets,
 generated a new RedBoot autoscript from the new MFH entries, and wrote the new
-sizes/POSIX checksums into the bootprop/sysparam block. The remaining stage is
-to prepare the actual Alpine USB rootfs/target kernel and validate that full
-chain in QEMU.
+sizes/POSIX checksums into the bootprop/sysparam block.
+
+### Full L3 Alpine Linux 3.25.1 x86 boot — PASS
+
+`scripts/test_alpine_l3.sh` validates the complete offline chain in QEMU:
+
+1. Stage-1 bootstrap scans the partitioned ext4 USB image (`BOOTUSB`) and
+   finds `/dev/sda1`.
+2. `kexec` loads Alpine **3.25.1 x86** kernel `7.3.9-0-lts` and
+   `initramfs-lts`.
+3. Alpine initramfs mounts the ext4 root partition (`root=/dev/sda1`) and
+   switches root into the Alpine 3.25.1 minirootfs.
+4. A test `inittab` runs `/l3-marker.sh` on `ttyS0`, prints the release and
+   `uname`, and powers off.
+
+Result (QEMU i386, EHCI USB, ~25 s wall time):
+
+```
+AS-202TE kexec USB bootstrap init, PID:1
+  boot files found on /dev/sda1
+  kexec load ok, starting kernel
+[    0.000000] Linux version 7.3.9-0-lts (buildozer@build-3-25-x86) ...
+[    2.320943] Alpine Init 3.15.0-r0
+Alpine Init 3.15.0-r0
+[    5.486430] Mounting root: ok.
+=== ALPINE L3 USERSHELL OK ===
+ALPINE_RELEASE=3.25.1
+RESULT: PASS (bootstrap -> Alpine 3.25.1 x86 userspace)
+```
+
+Note: the Alpine `initramfs-lts` from the netboot directory does not include
+`sd_mod`/`ext4` modules (they live in `modloop-lts`). The test script extracts
+`sd_mod.ko`, `ext4.ko`, `jbd2.ko`, `mbcache.ko`, `crc16.ko` from
+`modloop-lts`, adds them to the test initramfs and runs `depmod`. A normal
+Alpine disk/USB installation uses `mkinitfs`/`modloop` to provide the same
+modules. Alpine binaries are downloaded to `out/alpine/` (gitignored) and are
+not committed.
+
+Run it with:
+
+```bash
+scripts/install_qemu_system.sh
+ALPINE_DIR=/path/to/cache scripts/test_alpine_l3.sh
+# or omit ALPINE_DIR to download Alpine 3.25.1 assets into out/alpine
+```
 
 ## Known notes / limitations
 
