@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Build the i386 kexec USB bootstrap kernel + external initramfs from
 # liwei/asustor-kbl (Linux 3.4.26) with a modern host gcc/binutils.
 #
@@ -42,6 +43,10 @@ echo "== configuring kernel =="
 (
     cd "$SRC"
     make ARCH=x86 kbl_defconfig >/dev/null
+    # Recovery-probe extensions (SPI-NOR/MTD, AHCI, MD/RAID, ext4 attrs);
+    # see bootstrap/kbl_recovery.config (based on the official ASUSTOR
+    # linux-3.4.26-i386.config from asgpl).
+    cat "$ROOT/bootstrap/kbl_recovery.config" >> .config
     scripts/config --disable DEBUG_BUGVERBOSE
     scripts/config --enable USB_UHCI_HCD
     scripts/config --set-str INITRAMFS_SOURCE ""

@@ -50,9 +50,11 @@ python3 sim/tools/l2bootstrap.py
 
 Generated outputs go to `out/bootstrap/` (gitignored):
 
-- `bzImage` — `CONFIG_KEXEC=y`, USB EHCI/UHCI/Etron, usb-storage, ext4/vfat,
-  SCSI disk, no embedded initramfs, `-mno-movbe` for CE5315/QEMU-
-  compatibility.
+- `bzImage` — `CONFIG_KEXEC=y`, USB EHCI/UHCI/Etron, usb-storage/UAS,
+  ext4/vfat, SCSI disk, **recovery-probe extensions** (see below), no
+  embedded initramfs, `-mno-movbe` for CE5315/QEMU-compatibility.
+  Size after the recovery extensions: 1.9 MB (the flash kernel slot from the
+  serial log is 0x27c730 ≈ 2.48 MB, so it still fits).
 - `initramfs.cpio.gz` — BusyBox + kexec + `bootstrap/init`.
 - `bootstrap.img` — 3.6.0.RAAA ADM image with the bootstrap kernel/initramfs
   and the original `builtin.tgz`; sidecars use the correct **POSIX `cksum`**
@@ -83,6 +85,30 @@ The build script also:
 - sets `CONFIG_INITRAMFS_SOURCE=""` (external initramfs) and
   `CONFIG_PHYSICAL_ALIGN=0x400000`;
 - builds with `KCFLAGS="-mno-movbe -fno-pic -fno-pie -fcommon ..."`.
+
+## Recovery-probe kernel support (2026-12-30)
+
+`bootstrap/kbl_recovery.config` is appended to `kbl_defconfig` by the build
+script. It is based on the **official** ASUSTOR `linux-3.4.26-i386.config`
+from the GPL sources (`asgpl`, ADM3.0.0 — see `docs/PRIOR-ART.md`), which
+enables these on the shipping kernel:
+
+- **SPI-NOR + MTD**: `SPI_CE5XX_SPI_FLASH` (`ce5xx-spi-flash`, the driver
+  binding the S25FL129P1 seen in the boot log), `MTD_M25P80` + `MTD_CHAR`/
+  `BLKDEVS`/`BLOCK` — the stage-1 kernel can expose `/dev/mtd*` for a
+  full read-only 16 MB dump **before** kexec (the flash-dump gate in
+  `docs/serial-console/NEXT-STEPS.md`).
+- **SATA/AHCI + SCSI disk** (`SATA_AHCI`, `SCSI`, `BLK_DEV_SD`).
+- **MD/RAID personalities** (linear/0/1/10/456, `MD_AUTODETECT`) so stage-1
+  can inspect the internal ADM arrays read-only.
+- **ext4 attributes** (`EXT4_FS_XATTR/POSIX_ACL/SECURITY`) and
+  `USB_ETRON_UAS` (built-in, matching the official config's module choice).
+
+QEMU note: QEMU has no CE5300 SPI-flash controller, so `/dev/mtd*` only
+appears on real hardware; the AHCI/MD/ext4/UAS additions are exercised by
+the normal QEMU USB scan/kexec tests. Re-validated after the change:
+`test_bootstrap_l3.sh` PASS and `test_alpine_usb_qemu.sh` PASS (the full
+bootstrap -> kexec -> Alpine -> SSH chain).
 
 ## Validation results (offline)
 

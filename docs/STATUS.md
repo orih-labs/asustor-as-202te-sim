@@ -33,6 +33,12 @@
   - Patched `asustor-kbl` Linux 3.4.26 for gcc 14/binutils 2.44
     (`bootstrap/patches/`), built stage-1 `bzImage` + external initramfs with
     `bootstrap/init` (USB by label/UUID, `/dev/sd*` fallback).
+  - `bootstrap/kbl_recovery.config` (based on the official ASUSTOR
+    `linux-3.4.26-i386.config` from `asgpl`) adds recovery-probe kernel
+    support to stage-1: SPI-NOR `ce5xx-spi-flash` + `MTD_M25P80` (`/dev/mtd*`
+    for a read-only 16 MB dump before kexec), SATA/AHCI + SCSI disk, MD
+    RAID0/1/10/456 and ext4 attributes; `test_bootstrap_l3.sh` and
+    `test_alpine_usb_qemu.sh` re-validated **PASS** after the change.
   - `scripts/test_bootstrap_l3.sh`: QEMU i386 + synthetic ext4 USB (label
     `BOOTUSB`) + kexec into the official ADM 3.4.26 kernel as stage 2 —
     **PASS** (USB found, kexec load ok, stage-2 marker printed).

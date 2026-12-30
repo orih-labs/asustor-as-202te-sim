@@ -86,7 +86,9 @@ as mine, so I decided to try it myself. What do I have to lose?
 - `bootstrap/init` — USB-by-UUID/label kexec init script for the external
   bootstrap initramfs; `bootstrap/patches/` has the modern-gcc patch set.
 - `scripts/build_bootstrap.sh` — builds the patched i386 bootstrap `bzImage`
-  and external `initramfs.cpio.gz` (from `asustor-kbl`).
+  and external `initramfs.cpio.gz` (from `asustor-kbl`), applying
+  `bootstrap/kbl_recovery.config` (SPI-NOR/MTD, AHCI, MD/RAID, ext4 attrs)
+  so stage-1 can dump flash/inspect disks before kexec.
 - `scripts/build_bootstrap_img.sh` — packages `out/bootstrap/bootstrap.img`
   (3.6.0.RAAA custom ADM image with original `builtin.tgz`).
 - `scripts/install_qemu_system.sh` — fetches `qemu-system-i386` + deps into
