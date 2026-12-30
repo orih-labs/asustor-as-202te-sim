@@ -15,7 +15,7 @@ exec "$QEMU" \
     -L "$QSYS/root/usr/share/qemu" -m "${QEMU_MEM:-1024}" \
     -kernel "$BOOT/bzImage" -initrd "$BOOT/initramfs.cpio.gz" \
     -append "console=ttyS0,115200 bootlabel=ALPINEUSB" \
-    -nographic -no-reboot -nic none \
+    -nographic -no-reboot -nic "${QEMU_NIC:-none}" \
     -drive if=none,id=usbdisk,format=raw,file="$IMG" \
     -device usb-ehci,id=ehci -device usb-storage,bus=ehci.0,drive=usbdisk \
     "$@"

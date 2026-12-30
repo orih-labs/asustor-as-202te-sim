@@ -7,7 +7,7 @@ DEST="$ROOT/sim/tools/qsys"
 mkdir -p "$DEST"
 cd "$DEST"
 apt-get download \
-    qemu-system-x86 qemu-system-common qemu-system-data seabios \
+    qemu-system-x86 qemu-system-common qemu-system-data seabios ipxe-qemu \
     libcapstone5 libpmem1 libfdt1 librdmacm1t64 libibverbs1 \
     libvdeplug2t64 libaio1t64 liburing2 \
     libndctl6 libdaxctl1 libnl-route-3-200
