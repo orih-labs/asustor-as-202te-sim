@@ -8,13 +8,21 @@ Research workspace for reviving an ASUSTOR AS-202TE (Intel Atom CE5315
 validating custom firmware images and boot ideas offline before touching the
 NAS flash.
 
-## Why
+## Motivation
 
-ADM 3.5.9.RWM1 is the last official build for the AS-20/30/60 series. It ships
-a Linux 3.4.26 kernel with glibc 2.22, OpenSSL 1.0.2n, PHP 5.6.30, Samba 4.4.3,
-OpenSSH 7.9p1, BusyBox 1.19.3, lighttpd 1.4.29 — all EOL and unpatched. The
-goal is to run modern software with security updates instead (Alpine x86 +
-modern kernel), keeping the internal disks intact and booting from USB.
+I bought my ASUSTOR AS-202TE back in 2013. It has worked perfectly ever since,
+and I do not want to throw away hardware that is still completely functional.
+The problem is that ASUSTOR stopped updating it: ADM 3.5.9.RWM1 is the last
+official build for the AS-20/30/60 series (the ADM 3.5 line reached end of life
+on 2022-09-01). It ships a Linux 3.4.26 kernel with glibc 2.22, OpenSSL 1.0.2n,
+PHP 5.6.30, Samba 4.4.3, OpenSSH 7.9p1, BusyBox 1.19.3 and lighttpd 1.4.29 —
+all EOL and unpatched.
+
+I am not comfortable leaving a NAS permanently connected to my network while
+it runs an unsupported OS with outdated services. That is why I started this
+project: I want to keep using the hardware I already own, but run a modern,
+maintained Linux system instead (target: Alpine Linux x86 booting from USB),
+while preserving the internal ADM install and data disks.
 
 ## Repository layout
 
