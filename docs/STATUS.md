@@ -44,10 +44,12 @@
     Linux **3.25.1 x86** (`7.3.9-0-lts`) + initramfs-lts -> ext4 root
     partition -> userspace marker on ttyS0 — **PASS** (~25 s).
   - `scripts/build_alpine_usb.sh` + `scripts/run_alpine_usb_qemu.sh`: 256 MB
-    validation USB image with OpenRC, serial getty/login (bench `root`/`root`)
-    and full Alpine 3.25.1 rootfs; validated interactively in QEMU through
-    bootstrap/kexec to `as202te:~#` login. Output in gitignored
-    `out/alpine-usb/`.
+    validation USB image with OpenRC, serial getty/login (bench `root`/`root`),
+    DHCP networking on `eth0`, sshd (bench password + test key), and full
+    Alpine 3.25.1 rootfs; validated interactively in QEMU through
+    bootstrap/kexec to `as202te:~#` login, and via QEMU user-net e1000 +
+    hostfwd SSH login (`SSH_OK`, `uid=0(root)`, `eth0 10.0.2.15`). Output in
+    gitignored `out/alpine-usb/`.
   - `fwimg.py` sidecar `.cksum` generation fixed to use real POSIX `cksum`
     (not zlib crc32).
 - `docs/L2.md` documents the whole L2 stack, MFH format, reconstructed flash

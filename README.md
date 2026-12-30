@@ -94,9 +94,11 @@ as mine, so I decided to try it myself. What do I have to lose?
   ttyS0.
 - `scripts/build_alpine_usb.sh` — builds a 256 MB validation USB image
   (`out/alpine-usb/alpine-usb.img`) with Alpine 3.25.1 x86 + OpenRC + serial
-  getty (bench root/root) usable through the bootstrap in QEMU.
+  getty + DHCP networking + SSH server (bench root/root and test key) usable
+  through the bootstrap in QEMU.
 - `scripts/run_alpine_usb_qemu.sh` — interactive QEMU runner for that image
-  (bootstrap -> kexec -> Alpine login on ttyS0).
+  (bootstrap -> kexec -> Alpine login on ttyS0; set `QEMU_NIC` for networking
+  and SSH port forwarding).
 - `sim/seed/shm/` — synthetic `.nas.summary/.nas.diskstat/.nas.partstat`,
   `/HALINFO` and semaphore mocks.
 

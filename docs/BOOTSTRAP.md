@@ -184,16 +184,30 @@ ALPINE_DIR=/path/to/cache scripts/test_alpine_l3.sh
 - `/boot/cmdline` = `console=ttyS0,115200 root=UUID=... rw rootfstype=ext4 modules=sd-mod,usb-storage,ext4`
 - OpenRC runlevels configured; serial getty on `ttyS0`; bench login
   **root / root** (change before real use)
-- `/etc/network/interfaces` prepared for DHCP on eth0, but networking/sshd are
-  not enabled by default.
+- `networking` enabled in boot runlevel (DHCP on eth0 via ifupdown-ng/udhcpc)
+- `sshd` enabled in default runlevel, with bench root password and generated
+  test key `out/alpine-usb/id_ed25519_test` authorized in
+  `/root/.ssh/authorized_keys`
+- ext4 file ownership normalized to `root:root` via fakeroot (needed for sshd
+  `/var/empty` privilege-separation checks)
 
 Build and boot interactively in QEMU:
 
 ```bash
 # assets are downloaded/cached in out/alpine if missing
 scripts/build_alpine_usb.sh
+
+# interactive serial console
 scripts/run_alpine_usb_qemu.sh
 # login: root / root ; exit QEMU: Ctrl+A then X
+
+# QEMU user networking + SSH port forward
+QEMU_NIC='user,model=e1000,hostfwd=tcp:127.0.0.1:2222-:22' \
+    scripts/run_alpine_usb_qemu.sh
+# from another terminal:
+ssh -i out/alpine-usb/id_ed25519_test -p 2222 \
+    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    root@127.0.0.1
 ```
 
 Validated with the same QEMU chain (stage-1 bootstrap -> kexec -> Alpine
@@ -214,14 +228,29 @@ as202te:~# uname -a
 Linux as202te 7.3.9-0-lts #1-Alpine SMP PREEMPT_DYNAMIC ... i686 Linux
 ```
 
-Current image hash (rebuilt on every `build_alpine_usb.sh` run; UUID changes):
-`e6aa606d832fa6e82cfe79def7a2f9fdffbb3316baa68ac2f631cabe21113e54` (root UUID `772870a2-aa4c-4125-9aef-fb220e2519e4` at build time).
+Networking + SSH validation in QEMU (with `QEMU_NIC=user,model=e1000,...`):
+
+```
+ * Starting networking ... *   eth0 ...udhcpc: lease of 10.0.2.15 obtained
+ * Starting sshd ... [ ok ]
+...
+SSH_OK
+uid=0(root) gid=0(root) groups=0(root),...
+Linux as202te 7.3.9-0-lts #1-Alpine SMP PREEMPT_DYNAMIC ... i686 Linux
+3.25.1
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> ... state UP
+    inet 10.0.2.15/24 scope global eth0
+```
+
+Current image hash (rebuilt on every `build_alpine_usb.sh` run; root UUID
+changes each build): `7a0719158e6e63a05b2066339c830753f0c633f674277ed4ef3a2bc673d3a357` (root UUID `a760213d-11d4-48ad-9947-523bb45d444a` at build time).
 
 This is a **QEMU validation image**, not yet a real-hardware-tested system:
-the root password is the bench value, networking/SSH are opt-in, and
-AS-202TE-specific hardware drivers (Etron USB, RTL8211E, SATA, fan/LEDs) still
-need validation on the board. The full module set from `modloop-lts` is not
-embedded; only the initramfs module tree is copied into the rootfs.
+the root password and SSH key are bench values (change/remove them before real
+use), and AS-202TE-specific hardware drivers (Etron USB, RTL8211E, SATA,
+fan/LEDs) still need validation on the board. The full module set from
+`modloop-lts` is not embedded; only the initramfs module tree is copied into
+the rootfs.
 
 ## Known notes / limitations
 
