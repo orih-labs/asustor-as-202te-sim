@@ -87,6 +87,11 @@ echo "== building Alpine initramfs with sd_mod + ext4 =="
 (cd "$WORK/initramfs" && gzip -dc "$ALPINE_DIR/initramfs-lts" | \
     cpio -idm --no-absolute-filenames 2>/dev/null)
 # Modules required for the AS-202TE boot/data path (USB/SATA/RAID/ext4).
+# Base modules needed for the AS-202TE boot/data path (USB/SATA/RAID/ext4),
+# plus filesystems and hardware-monitor/thermal/RTC modules identified by
+# reverse engineering the ADM 3.5.9 rootfs (see docs/ADM-REVERSE-ENGINEERING.md).
+# The base Alpine initramfs already provides e1000, ehci-pci, xhci-pci,
+# usb-storage/uas, i2c-core and hwmon.
 MODS="kernel/drivers/scsi/sd_mod.ko \
       kernel/drivers/ata/ahci.ko kernel/drivers/ata/libahci.ko kernel/drivers/ata/libata.ko \
       kernel/drivers/md/raid0.ko kernel/drivers/md/raid1.ko \
@@ -96,7 +101,11 @@ MODS="kernel/drivers/scsi/sd_mod.ko \
       kernel/crypto/async_tx/async_raid6_recov.ko kernel/lib/raid/xor/xor.ko \
       kernel/lib/raid/raid6/raid6_pq.ko \
       kernel/fs/ext4/ext4.ko kernel/fs/jbd2/jbd2.ko \
-      kernel/fs/mbcache.ko kernel/lib/crc/crc16.ko"
+      kernel/fs/mbcache.ko kernel/lib/crc/crc16.ko \
+      kernel/fs/btrfs/btrfs.ko kernel/lib/crypto/libblake2b.ko \
+      kernel/arch/x86/kernel/msr.ko kernel/drivers/hwmon/coretemp.ko \
+      kernel/drivers/hwmon/lm63.ko kernel/drivers/rtc/rtc-ds1307.ko \
+      kernel/drivers/i2c/i2c-dev.ko kernel/drivers/base/regmap/regmap-i2c.ko"
 MODPATHS=""
 for m in $MODS; do MODPATHS="$MODPATHS modules/$KERNEL_VER/$m"; done
 # shellcheck disable=SC2086
