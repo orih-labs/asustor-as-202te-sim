@@ -46,6 +46,10 @@ as mine, so I decided to try it myself. What do I have to lose?
   external initramfs), QEMU L3 test and custom `.img` L2 update-flow result.
 - `docs/HARDWARE-AS-202TE.md` — board photos/connector notes and serial
   header observations.
+- `docs/ADM-REVERSE-ENGINEERING.md` — ADM 3.5.9 reverse-engineering map:
+  boot/service graph, hardware controllers (SATA/e1000/USB/SPI/I2C/GPIO/
+  fan/LED/buzzer), storage/volumes/shared memory, web/auth, update/recovery
+  and Alpine driver gap analysis.
 - `docs/serial-console/` — decoded serial console (`ttyS0`): **UART 115200 8N1
   with inverted polarity**, full boot log (CEFDK/BIOS v0.28, RedBoot 1.0023,
   Linux 3.4.26, ADM 3.5.9.RWM1, root console), methodology, sanitized raw
@@ -94,7 +98,8 @@ as mine, so I decided to try it myself. What do I have to lose?
   ttyS0.
 - `scripts/build_alpine_usb.sh` — builds a 256 MB validation USB image
   (`out/alpine-usb/alpine-usb.img`) with Alpine 3.25.1 x86 + OpenRC + serial
-  getty + DHCP networking + SSH server (bench root/root and test key) usable
+  getty + DHCP networking + SSH server (bench root/root and test key), plus
+  storage/RAID/filesystem and AS-202TE hardware-monitor/RTC modules, usable
   through the bootstrap in QEMU.
 - `scripts/run_alpine_usb_qemu.sh` — interactive QEMU runner for that image
   (bootstrap -> kexec -> Alpine login on ttyS0; set `QEMU_NIC` for networking
@@ -170,6 +175,18 @@ Expected: `l2test.py` -> `RESULT: ALL PASS`; `l2update.py` -> `RESULT: PASS`;
 - Internal flash holds CEFDK/RedBoot + MFH + kernel + initramfs (mini-OS);
   full ADM rootfs (`builtin.tgz`) lives on the first disk partition. `libmfh`
   writes SPI flash via `Mfh_Write_MTD`.
+- ADM storage uses standard mdadm RAID arrays (`/dev/md0` system volume at
+  `/volume0`, `/dev/mdN` data volumes at `/volumeN`) and ext4/btrfs; ADM's
+  disk/volume layer calls standard `mdadm`, `sgdisk`/`parted` and `mkfs`
+  tools. Data disks can be assembled/read from Alpine with standard tools
+  (confirmed read-only on real disks still pending).
+- Hardware map from ADM RE: CE5310 (CE5300 family), AHCI SATA, Intel
+  `8086:2e6e` GBE driven by mainline-class `e1000`, CE5300 EHCI + Etron
+  `1b6f:7023/7052` xHCI, S25FL129P1 16 MiB SPI NOR (`ce5xx-spi-flash`),
+  4x PXA I2C (`8086:2e68`) with DS1307 RTC (bus 3, `0x68`) and LM63 fan
+  controller (bus 2, `0x4c`), CE5300 GPIO `8086:2e67` (buttons GPIO 11/13/14,
+  LEDs via `asleddrv`/`/proc/asled`), CPU temperature via MSR `0x19c`.
+  See `docs/ADM-REVERSE-ENGINEERING.md`.
 
 ## Hardware / safety notes
 

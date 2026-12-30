@@ -57,6 +57,28 @@
     (not zlib crc32).
 - `docs/L2.md` documents the whole L2 stack, MFH format, reconstructed flash
   layout and test result.
+- ADM 3.5.9 system reverse engineering documented in
+  `docs/ADM-REVERSE-ENGINEERING.md`:
+  - boot/service graph (`rcS.raminitfs`, built-in services, FU/rcOnce/rcReset,
+    safemode, Media vs Pure NAS `chknasmode`);
+  - hardware map and control paths: AHCI SATA, e1000 `8086:2e6e`, CE5300 EHCI
+    + Etron `1b6f:7023/7052` xHCI, S25FL129P1 16 MiB SPI NOR
+    (`ce5xx-spi-flash`), 4x PXA I2C `8086:2e68`, DS1307 RTC at I2C bus 3/0x68,
+    LM63 fan controller at bus 2/0x4c, CE5300 GPIO `8086:2e67` (buttons
+    GPIO 11/13/14), CPU temp via MSR `0x19c`, `/proc/asled`, `/proc/asbuzzer`,
+    AU6004T external-box driver;
+  - standard storage primitives (mdadm RAID, sgdisk/parted, ext4/btrfs,
+    `/dev/md0`->`/volume0`, `/dev/mdN`->`/volumeN`), shared memories
+    (`.nas.summary` 0x3a18, `.nas.diskstat` 0xee0, `.nas.partstat` 0xff0,
+    `/HALINFO`, `.emboard.status`), named semaphores and `confutil`;
+  - web stack (lighttpd + ExtJS CGI + portal APIs, login.cgi sessions, PAM
+    with optional `pam_google_authenticator`, login.log/passport.conf);
+  - update/recovery hooks (`fwupdate`, `/proc/mtd_access`, FU scripts,
+    `/mnt/booting` recovery copy, `/etc/safemode`, recovery button mask).
+- Alpine validation image updated with the hardware-monitor/filesystem
+  modules identified by RE: `msr`, `coretemp`, `lm63`, `rtc-ds1307`,
+  `i2c-dev`, `regmap-i2c`, `btrfs` + `libblake2b`; rebuilt and revalidated
+  in QEMU (`scripts/test_alpine_usb_qemu.sh` — **PASS**).
 - `docs/serial-console/` contains the decoded boot log, methodology, raw
   captures, and `NEXT-STEPS.md` with the read-only flash dump plan.
 - Repository synced at https://github.com/orih-labs/asustor-as-202te-sim.
@@ -77,8 +99,15 @@
   loaded late in Media mode).
 - Full QEMU chain to Alpine 3.25.1 userspace is **PASS**. Remaining offline:
   build a production-ready Alpine USB image/system config (OpenRC, network,
-  SSH, storage, persistence, fan/LED support) and validate on real hardware
-  after the flash dump.
+  SSH, storage, persistence, remove bench credentials) and validate on real
+  hardware after the flash dump.
+- Real hardware fan/RTC/LED/button support gaps in Alpine:
+  - `i2c-pxa-pci` (`8086:2e68`) is not enabled/present in the Alpine x86
+    kernel, so `lm63` fan control and `rtc-ds1307` RTC cannot bind yet (fan
+    safety must be validated on the board before unattended use).
+  - CE5300 GPIO (`8086:2e67`) and the out-of-tree `asleddrv`, `asbuzzer`,
+    `ce5xx-spi-flash` and `intelce_wdt` drivers are not in Alpine/mainline;
+    LEDs/buttons/buzzer/flash access need porting or userspace equivalents.
 - Note: the rebuilt 3.4.26 kernel works direct in QEMU and as kexec stage 1,
   but hangs in QEMU if used itself as the kexec stage-2 target; the official
   ADM kernel and Alpine 7.3.9 kernel work as stage 2. See `docs/BOOTSTRAP.md`.

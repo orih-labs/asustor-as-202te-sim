@@ -53,3 +53,27 @@
 - Still pending: confirm the TX path on the live board and record the exact
   header pin numbering used; do not start bridging/rewiring based only on
   guesses.
+
+
+## Controller / driver map from ADM 3.5.9 reverse engineering
+
+See `docs/ADM-REVERSE-ENGINEERING.md` for full details and evidence.
+
+- CPU: boot log reports `Intel(R) Atom(TM) CPU CE5310 @ 1.20GHz`, 4 logical
+  CPUs, SoC stepping D0 (CE5300/Evansport family).
+- SATA: 2-port AHCI controller at `0000:00:0e.0` (3 Gbps), mainline `ahci`.
+- Ethernet: CE5300/CE4100 GBE `8086:2e6e` at `01:0c.0`, mainline `e1000`
+  supports this PCI ID; ASUSTOR's "Real Phy Mode" message is from their
+  CE2600 PHY patch and CE5300 is always REAL_PHY.
+- USB: CE5300 EHCI `01:0d.0/.1/.2` plus Etron xHCI `1b6f:7023` (EJ168) /
+  `1b6f:7052` (EJ188) at `03:00.0`.
+- SPI flash: Spansion `S25FL129P1` 16 MiB on vendor `ce5xx-spi-flash`
+  `0000:01:17.0`.
+- I2C: 4x PXA I2C adapters (`8086:2e68`); DS1307 RTC on bus 3 at `0x68`;
+  LM63 fan controller on bus 2 at `0x4c`; CPU temperature from MSR `0x19c`
+  (`/dev/msr0..3`).
+- GPIO: CE5300 GPIO controller `8086:2e67` (4 banks x 32 GPIO); buttons read
+  GPIO 11/13/14; LEDs via `asleddrv` (`/proc/asled`) + CE5300 GPIO.
+- Buzzer: `/proc/asbuzzer` (`asbuzzer` module only loaded on AS65xx models);
+  AU6004T USB box driver (`/proc/au6004t/{fan,led}`) targets a USB device
+  `174c:3074`, likely external ASUSTOR USB expansion boxes.

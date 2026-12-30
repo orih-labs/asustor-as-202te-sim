@@ -179,8 +179,10 @@ ALPINE_DIR=/path/to/cache scripts/test_alpine_l3.sh
 - Alpine 3.25.1 x86 rootfs (minirootfs) with **OpenRC**, **OpenSSH** and
   **mdadm** installed; rootfs modules copied from the augmented initramfs
   (USB EHCI/UHCI/xHCI, usb-storage/UAS, SCSI/sd_mod, SATA AHCI/libata,
-  RAID0/1/10/456 + async/RAID6 deps, ext4/jbd2/mbcache, e1000/e1000e/realtek
-  PHY, vfat, etc.)
+  RAID0/1/10/456 + async/RAID6 deps, ext4/jbd2/mbcache, btrfs/libblake2b,
+  e1000/e1000e/realtek PHY, vfat, msr/coretemp, lm63/rtc-ds1307/i2c-dev/
+  regmap-i2c, etc. — see `docs/ADM-REVERSE-ENGINEERING.md` for why the
+  hardware modules are included)
 - `/boot/bzImage` = Alpine `vmlinuz-lts` 7.3.9-0-lts
 - `/boot/ramdisk` = Alpine `initramfs-lts` with sd_mod/ext4/jbd2/mbcache/crc16
   injected from `modloop-lts`
@@ -249,7 +251,7 @@ Linux as202te 7.3.9-0-lts #1-Alpine SMP PREEMPT_DYNAMIC ... i686 Linux
 ```
 
 Current image hash (rebuilt on every `build_alpine_usb.sh` run; root UUID
-changes each build): `7ef802e1c4e32e66c6a6b6919ef159edea5b598295cb1f1b979999000f1c2bc5` (root UUID `0cd57a95-829f-4959-8c7e-e0bcc831b36d` at build time).
+changes each build): `c67a6418d147fa3f75208e1fff91d9ed0e0f19fbce5d06147d62d08d0efd3119` (root UUID `09bb5dfc-a809-434a-9e7c-4142a7826a83` at build time).
 
 This is a **QEMU validation image**, not yet a real-hardware-tested system:
 the root password and SSH key are bench values (change/remove them before real
