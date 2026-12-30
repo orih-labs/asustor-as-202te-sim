@@ -25,6 +25,8 @@ bootstrap/                  <- stage-1 init script + modern-gcc patch set
 scripts/build_bootstrap.sh  <- build stage-1 bzImage + external initramfs
 scripts/test_bootstrap_l3.sh<- QEMU USB scan + kexec handoff test
 scripts/test_alpine_l3.sh   <- full QEMU chain to Alpine 3.25.1 x86 userspace
+scripts/build_alpine_usb.sh <- build 256 MB validation Alpine USB image
+scripts/run_alpine_usb_qemu.sh <- interactive QEMU boot to Alpine login
   sysroot/, sysroot_update/ <- extracted ADM initramfs + mocks (gitignored)
 ```
 

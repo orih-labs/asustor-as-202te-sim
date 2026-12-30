@@ -169,6 +169,60 @@ ALPINE_DIR=/path/to/cache scripts/test_alpine_l3.sh
 # or omit ALPINE_DIR to download Alpine 3.25.1 assets into out/alpine
 ```
 
+## Validation Alpine USB image for QEMU
+
+`scripts/build_alpine_usb.sh` produces a 256 MB partitioned USB disk image
+(MBR + one ext4 partition, label `ALPINEUSB`) in `out/alpine-usb/`:
+
+- `alpine-usb.img` (plus `.sha256`, `README.txt`, `root-uuid.txt`)
+- Alpine 3.25.1 x86 rootfs (minirootfs) with **OpenRC** installed, rootfs
+  modules copied from the augmented initramfs (USB EHCI/UHCI/xHCI, SCSI,
+  sd_mod, ext4, e1000, etc.)
+- `/boot/bzImage` = Alpine `vmlinuz-lts` 7.3.9-0-lts
+- `/boot/ramdisk` = Alpine `initramfs-lts` with sd_mod/ext4/jbd2/mbcache/crc16
+  injected from `modloop-lts`
+- `/boot/cmdline` = `console=ttyS0,115200 root=UUID=... rw rootfstype=ext4 modules=sd-mod,usb-storage,ext4`
+- OpenRC runlevels configured; serial getty on `ttyS0`; bench login
+  **root / root** (change before real use)
+- `/etc/network/interfaces` prepared for DHCP on eth0, but networking/sshd are
+  not enabled by default.
+
+Build and boot interactively in QEMU:
+
+```bash
+# assets are downloaded/cached in out/alpine if missing
+scripts/build_alpine_usb.sh
+scripts/run_alpine_usb_qemu.sh
+# login: root / root ; exit QEMU: Ctrl+A then X
+```
+
+Validated with the same QEMU chain (stage-1 bootstrap -> kexec -> Alpine
+3.25.1 x86 -> OpenRC -> serial login):
+
+```
+OpenRC 0.64.3 is starting up Linux 7.3.9-0-lts (i686)
+...
+Welcome to Alpine Linux 3.25
+Kernel 7.3.9-0-lts on i686 (/dev/ttyS0)
+as202te login: root
+Password:
+as202te:~# id
+uid=0(root) gid=0(root) groups=0(root),...
+as202te:~# cat /etc/alpine-release
+3.25.1
+as202te:~# uname -a
+Linux as202te 7.3.9-0-lts #1-Alpine SMP PREEMPT_DYNAMIC ... i686 Linux
+```
+
+Current image hash (rebuilt on every `build_alpine_usb.sh` run; UUID changes):
+`e6aa606d832fa6e82cfe79def7a2f9fdffbb3316baa68ac2f631cabe21113e54` (root UUID `772870a2-aa4c-4125-9aef-fb220e2519e4` at build time).
+
+This is a **QEMU validation image**, not yet a real-hardware-tested system:
+the root password is the bench value, networking/SSH are opt-in, and
+AS-202TE-specific hardware drivers (Etron USB, RTL8211E, SATA, fan/LEDs) still
+need validation on the board. The full module set from `modloop-lts` is not
+embedded; only the initramfs module tree is copied into the rootfs.
+
 ## Known notes / limitations
 
 - The rebuilt 3.4.26 bootstrap kernel works when loaded directly by QEMU and

@@ -80,6 +80,11 @@ modern kernel), keeping the internal disks intact and booting from USB.
 - `scripts/test_alpine_l3.sh` — full QEMU L3 test: bootstrap -> kexec ->
   Alpine Linux 3.25.1 x86 kernel/initramfs -> ext4 rootfs -> userspace on
   ttyS0.
+- `scripts/build_alpine_usb.sh` — builds a 256 MB validation USB image
+  (`out/alpine-usb/alpine-usb.img`) with Alpine 3.25.1 x86 + OpenRC + serial
+  getty (bench root/root) usable through the bootstrap in QEMU.
+- `scripts/run_alpine_usb_qemu.sh` — interactive QEMU runner for that image
+  (bootstrap -> kexec -> Alpine login on ttyS0).
 - `sim/seed/shm/` — synthetic `.nas.summary/.nas.diskstat/.nas.partstat`,
   `/HALINFO` and semaphore mocks.
 
@@ -109,6 +114,9 @@ scripts/build_bootstrap_img.sh
 python3 sim/tools/l2bootstrap.py
 # 9. full L3 chain: bootstrap -> kexec -> Alpine 3.25.1 x86 userspace in QEMU
 scripts/test_alpine_l3.sh
+# 10. validation Alpine USB image + interactive QEMU boot (root/root)
+scripts/build_alpine_usb.sh
+scripts/run_alpine_usb_qemu.sh
 ```
 
 Expected: `l2test.py` -> `RESULT: ALL PASS`; `l2update.py` -> `RESULT: PASS`;
