@@ -133,6 +133,149 @@ Next practical uses of those sources:
 top of the work above for the AS-202TE (boot/service graph, hardware control
 paths, storage/shared memory, web/auth, update/recovery and Alpine gaps).
 
+## Additional references (survey round 2, 2026-12-30)
+
+Second-pass search for ASUSTOR and CE5300/Evansport-related work. Grouped by
+relevance to this project.
+
+### Official ASUSTOR sources (primary, must be cited)
+
+- **ASUSTOR NAS GPL Source (`asgpl` on SourceForge)**
+  https://sourceforge.net/projects/asgpl/
+  - Official GPL kernel sources and `.config` files published by ASUSTOR.
+  - `ADM3.0.0` contains `GPL_linux-3.4.26.tar.bz2` and
+    `linux-3.4.26-i386.config` — the official config for the 3.4.26 i686
+    kernel family used by AS-2xx/3xx. `ADM3.5.1` and later folders exist too.
+  - The `liwei/asustor-linux-3.4.26` mirror used in this project is derived
+    from these official sources.
+- **ASUSTOR Developer Corner** https://developer.asustor.com/tools
+  - Official toolchains, App Central Developer Guides (APKG format) and
+    "Kernel GPL source download URL" pages for ADM 4.x/5.x; useful for the
+    official build environment expectations and module/kernel-source policy.
+- **ASUSTOR forum — ADM 6.6.x kernel `.config` / out-of-tree modules on
+  FS6706T** https://talk.asustor.com/t/asustors-adm-6-6-x-kernel-config-stuck-getting-a-custom-driver-to-load-on-fs6706t/45323
+  - Documents using the official GPL source + shipped config for module
+    builds, the `struct module` mismatch pitfall with generic configs, and
+    the ADM rootfs reset-on-reboot behavior (modules must persist on data
+    volumes and be reloaded via boot hooks).
+
+### Same SoC (Intel CE5300 "Evansport" family) — other vendors
+
+- **Thecus N2520/N2560/N4560 firmware RE**
+  https://github.com/eagleusb/thecus-n2520
+  - Thecus OS6 (Fedora-based) on the CE5300 family: kernel 2.6.39 spec,
+    board drivers (`thecus_drv_board`, PIC24/PICUART GPIO, PCA9532), the
+    same **Etron `etxhci`** USB3 driver, `imgtool`/`ceimggen` boot image
+    tooling. The closest public RE of another CE5300 NAS firmware.
+  - Hardware background: AnandTech AS-304T review (AS-30xx/CE5335 Evansport)
+    https://anandtech.com/show/7887/asustor-as304t-4bay-intel-evansport-nas-review
+    and SmallNetBuilder N4560 review (N4560 = N2560 platform + Sil3132
+    SATA backplane)
+    https://smallnetbuilder.com/nas/nas-reviews/thecus-n4560-reviewed
+- **Synology "evansport" (DS214play/DS415play, CE5335/CE5300)**
+  - SynoCommunity architecture docs (`evansport` = i686, CE5300)
+    https://docs.synocommunity.com/reference/architectures
+  - Kernel versions used by Synology on that arch:
+    https://github.com/007revad/Synology_Information_Wiki/blob/main/pages/Linux-Kernel-in-each-platform-arch.md
+  - Community package-build work on evansport (dotnet/Node/Jellyfin, i686
+    constraints): https://github.com/SynoCommunity/spksrc/issues/5941
+  - Relevance: another NAS vendor shipping the same SoC with i686 kernels
+    and published GPL sources; a comparison point for toolchain/kernel
+    expectations on CE5300.
+- **QNAP `x86_ce53xx`** — Resilio Sync changelog lists a QNAP architecture
+  built on the CE53xx family
+  (https://help.resilio.com/hc/en-us/articles/31386579044755-Resilio-Sync-3-0-change-log),
+  i.e. another NAS vendor line on the same Intel SoC.
+- **Control4 CE5310 boot dump** (same CPU as our AS-202TE log)
+  https://github.com/billysimons/control4/blob/master/bootdump.txt
+  - Full Linux 5.x boot log of an Intel Atom CE5310 board (Control4
+    toolchain, `CE5300 GPIO controller detected`, ACPI CE5300 DSDT).
+    Independent confirmation that the CE5310/CE5300 platform boots with the
+    generic CE5300 platform/GPIO code present in newer kernels.
+- **powervr_sgx — open driver for PowerVR SGX545 (CE5300)**
+  https://github.com/The1TrueJoe/powervr_sgx
+  - DRM/Mesa stack for the CE5300's SGX545 GPU on modern kernels (OpenGL
+    3.1/ES 3.0), no vendor blobs. Relevant if the AS-202TE HDMI/display
+    sub-project is ever revived; not needed for a headless NAS.
+- **LKML — "Skip SBRN and port-wake reads on Intel CE5300"**
+  https://lkml.indiana.edu/hypermail/linux/kernel/2610.3/07869.html
+  - Upstream EHCI quirk for CE5300 SoCs (`192e:0101` revision >= 6) from
+    Joseph Telaak (openHC author); evidence that CE5300 platform fixes are
+    reaching mainline.
+- **Debian-on-older-Thecus heritage** (same "replace vendor NAS firmware"
+  playbook): N2100 (Intel IOP, RedBoot recovery, Debian packages)
+  https://cyrius.com/debian/iop/n2100/ and N5200 Debian install write-up
+  https://joshlebo.com/making/2017/05/05/thecusdebian.html
+
+### ASUSTOR ADM reverse engineering / security
+
+- **0day Rubbish — ASUSTOR ADM `music.cgi` command injection RCE**
+  https://0day-rubbish.com/blog/asustor-adm-music-cgi-live-command-injection
+  - Full RE of ADM 3.5.9.RWM1 (AS602T): shell/tar-polyglot image extraction
+    (same format family as our `.img`), initramfs/builtin.tgz layout,
+    static analysis of `music.cgi`, `libgeneral.so`, `libapp.so`, the
+    `As_System`/`system()` sink and an ADM boot path that resisted full
+    QEMU emulation. Excellent reference for ADM image/binaries analysis.
+- **CVE-2026-6643 exploit (ADM 5.1.2 `vpnupload.cgi` format-string RCE)**
+  https://github.com/mlgzackfly/CVE-2026-6643 — security context for ADM
+  releases; not boot/install related.
+
+### Linux-on-ASUSTOR community work (other models)
+
+- **johndavisnz gists — Debian 11 on Nimbustor 2/4 (AS5202T/AS5304T)**
+  - Index: https://gist.github.com/johndavisnz/bae122274fc6f0e006fdf0bc92fe6237
+    step 1 BIOS/EFI: https://gist.github.com/johndavisnz/3b47df6a255b718b3e910e6331656cf6
+    step 2 install: https://gist.github.com/johndavisnz/0d721c0b97615a5720660024f4a5f158
+    step 3 it8625e sensors/fan module: https://gist.github.com/johndavisnz/b5aae0236141666a77aac094701d7839
+    step 4 fan control script: https://gist.github.com/johndavisnz/06a5e1aabaf878add0ad95669b3a0b3d
+  - Generic-intel ASUSTOR models (asmedia SATA + RTL8125 + IT8625E), very
+    different boot path (BIOS/EFI), but a complete worked example of
+    "ADM -> Debian" on x86 ASUSTOR hardware.
+- **bernmc/flashstor-trueNAS-fancontrol**
+  https://github.com/bernmc/flashstor-trueNAS-fancontrol
+  - Fan control on Flashstor 6/12 Pro Gen 1 under TrueNAS SCALE via
+    mafredri's `asustor-platform-driver` (it87 branch) plus boot-time module
+    rebuild; good example of appliance-OS fan/LED handling on ASUSTOR
+    hardware.
+- **mihnea.net — Flashstor Gen 2 (FS6812x/FS6806x) Debian / TrueNAS guides**
+  https://mihnea.net/asustor-flashstor-fs6812xfs6806x-experimental-truenas-support
+  and https://mihnea.net/asustor-flashstor-gen-2-fs6812xfs6806x-debian-support-and-amd-xgmac-10-gbe-nics-full-kernel-compile
+  - Kernel/module compile workflow for replacing vendor drivers on newer
+    ASUSTOR models (AMD platform, not CE5300).
+- **mafredri platform-driver ecosystem notes**: NixOS packaging thread
+  https://github.com/mafredri/asustor-platform-driver/issues/33 and the
+  project's own `AGENTS.md`/support docs describing model detection (DMI,
+  PCI counts), GPIO tables and the `asustor_it87` lineage from ASUSTOR's
+  GPL kernel source. Useful as a template if a CE5300 platform module is
+  ever written for this project.
+- **Reddit AS-202TE threads** (community demand / anecdotes, not
+  documented methods):
+  - "Anyone running OMV (or another alternative OS) on ASUSTOR AS-202TE?"
+    https://www.reddit.com/r/asustor/comments/1src56h/
+    (one user reports OMV-ish alternative OS + working fan on AS-202TE)
+  - "ASUSTOR 202TE" https://www.reddit.com/r/asustor/comments/1lvwvxh/
+- **"Install alternative OS on ASUSTOR AS1002T"**
+  https://unix.stackexchange.com/questions/798769/install-alternative-os-on-asustor-as1002t
+  - Newer ASUSTOR models officially allow alternative OS installs (vendor
+    tutorials); useful context contrast vs. the AS-202TE's unsupported
+    legacy boot.
+- **moringa303/asustor-acc-linux**
+  https://github.com/moringa303/asustor-acc-linux
+  - Unofficial Linux ASUSTOR Control Center (mDNS `_ASUSTOR_ADM._tcp.local`
+    discovery, ADM launcher, WoL). Ecosystem tool; also documents the ACC
+    discovery protocol.
+
+### How this changes the gap statement
+
+Still true: **no published work documents booting modern Linux on the
+AS-202TE itself via the CEFDK/SPI-NOR path** (mologie stops at ADM repair on
+the same family; openHC is the same SoC on another board; everything else
+uses BIOS/EFI or newer ASUSTOR models). But the picture is much less empty
+than a naive search suggests: the official `asgpl` 3.4.26 sources, the
+Thecus N2520 RE, Synology/QNAP evansport/ce53xx lines, Control4 CE5310 boot
+logs and openHC/powervr_sgx give substantial SoC-level ground truth that this
+project builds on (and that `docs/ADM-REVERSE-ENGINEERING.md` credits).
+
 ## UART / serial pinout in ASUSTOR guides (note)
 
 No guide publishes the UART header pinout for the **AS-202TE**. What exists:
