@@ -44,12 +44,14 @@ Safety rules for this phase:
    applets exist (`busybox base64`, `busybox gzip`, `busybox dd` work even if
    symlinks are not installed).
 
-Alternative dump path (new, 2026-12-30): the stage-1 USB bootstrap kernel
-now includes the SPI-NOR/MTD drivers from the official ASUSTOR config
-(`bootstrap/kbl_recovery.config`), so after the ADM-shell dump is taken it is
-also possible to re-dump from the stage-1 shell (`/dev/mtd*` via
-`ce5xx-spi-flash`). A `dumpflash` helper for the bootstrap init is still a
-future step; do not rely on it until it is implemented and tested.
+Alternative dump path (new, 2026-12-30): the stage-1 USB bootstrap now has
+both the SPI-NOR/MTD drivers and a `dumpflash` helper (`bootstrap/init`,
+`bootstrap=dumpflash` mode): it reads the largest `/dev/mtd*` read-only and
+either streams `base64(gzip(...))` between `___DUMP_BEGIN/END___` markers
+(same format this procedure uses) or writes a `.bin` + `.sha256` to a
+separate rw USB stick (`dumplabel=DUMPUSB`). It is QEMU-logic-tested only
+(`scripts/test_bootstrap_dump.sh`) — validate on hardware after the primary
+ADM-shell dump, never as the first recovery attempt.
 
 Optional: if opening `/dev/mtd0` is blocked by ADM's MTD access gate, the
 updater uses the kernel proc hook (this does not modify flash):

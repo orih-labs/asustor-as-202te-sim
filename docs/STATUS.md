@@ -42,6 +42,16 @@
   - `scripts/test_bootstrap_l3.sh`: QEMU i386 + synthetic ext4 USB (label
     `BOOTUSB`) + kexec into the official ADM 3.4.26 kernel as stage 2 —
     **PASS** (USB found, kexec load ok, stage-2 marker printed).
+  - `bootstrap/init` extra modes (2026-12-30): `bootstrap=shell` and
+    `bootstrap=dumpflash` (read-only SPI-NOR dump to serial as
+    `base64(gzip())` between `___DUMP_BEGIN/END___` markers, and/or to a
+    separate rw USB device via `dumpdev=/dumpuuid=/dumplabel=`; boot
+    partition never written; `dumpafter=` control). QEMU logic test
+    `scripts/test_bootstrap_dump.sh` — **PASS**; default kexec path
+    re-validated (`test_bootstrap_l3.sh`, `test_alpine_usb_qemu.sh` PASS).
+  - `docs/KERNEL-CONFIG-CHECKLIST.md`: parity/port checklist built from the
+    official ASUSTOR `linux-3.4.26-i386.config` (`asgpl`), comparing
+    bootstrap stage-1 and Alpine 3.25 x86 module availability.
   - `scripts/build_bootstrap_img.sh` + `sim/tools/l2bootstrap.py`: custom
     3.6.0.RAAA `.img` with bootstrap kernel/initramfs accepted and written by
     real `fwupdate` into fake flash, with correct new offsets, autoscript and
@@ -58,7 +68,10 @@
     carries SATA AHCI/libata, RAID (mdadm + raid0/1/10/456 modules) and
     network/PHY modules; automated validation in
     `scripts/test_alpine_usb_qemu.sh` — **PASS**. Output in gitignored
-    `out/alpine-usb/`.
+    `out/alpine-usb/`. `BENCH_MODE=0` (production) builds the same image
+    with the root password locked (or `ROOT_PW_HASH`),
+    `PasswordAuthentication no` / `PermitRootLogin prohibit-password` and an
+    operator-provided `SSH_PUBKEY`; verified by build.
   - `fwimg.py` sidecar `.cksum` generation fixed to use real POSIX `cksum`
     (not zlib crc32).
 - `docs/L2.md` documents the whole L2 stack, MFH format, reconstructed flash

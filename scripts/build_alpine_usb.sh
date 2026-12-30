@@ -166,9 +166,29 @@ ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100
 ::shutdown:/sbin/openrc shutdown
 INITTAB
 
-# Root login on serial: password "root" (bench/QEMU validation only; change it!).
-ROOT_HASH="$(openssl passwd -6 -salt as202te root)"
-python3 - "$WORK/rootfs/etc/shadow" "$ROOT_HASH" <<'PY'
+# Root login policy.
+#   BENCH_MODE=1 (default): password "root" on serial + PasswordAuthentication
+#     yes for the QEMU validation tests.
+#   BENCH_MODE=0 (production): root password locked unless ROOT_PW_HASH is
+#     provided; sshd requires key auth only (PermitRootLogin
+#     prohibit-password, PasswordAuthentication no) and SSH_PUBKEY must point
+#     to the operator's real public key (the bench test key is refused).
+if [ "${BENCH_MODE:-1}" = "1" ]; then
+    if [ -n "${ROOT_PW_HASH:-}" ]; then ROOT_HASH="$ROOT_PW_HASH"
+    else ROOT_HASH="$(openssl passwd -6 -salt as202te root)"; fi
+    ROOT_SHADOW="$ROOT_HASH"
+    SSH_PERMIT='PermitRootLogin yes'
+    SSH_PASSWD='PasswordAuthentication yes'
+    TESTKEY_MODE=1
+else
+    if [ -n "${ROOT_PW_HASH:-}" ]; then ROOT_SHADOW="$ROOT_PW_HASH"
+    else ROOT_SHADOW='!'; fi   # locked password; key-auth-only login
+    [ -n "${SSH_PUBKEY:-}" ] || { echo "BENCH_MODE=0 requires SSH_PUBKEY=<path to operator public key>" >&2; exit 1; }
+    SSH_PERMIT='PermitRootLogin prohibit-password'
+    SSH_PASSWD='PasswordAuthentication no'
+    TESTKEY_MODE=0
+fi
+python3 - "$WORK/rootfs/etc/shadow" "$ROOT_SHADOW" <<'PY'
 import sys
 p, h = sys.argv[1], sys.argv[2]
 lines = open(p).read().splitlines()
@@ -202,14 +222,19 @@ echo as202te > "$WORK/rootfs/etc/hostname"
 mkdir -p "$WORK/rootfs/root/.ssh" "$WORK/rootfs/var/empty"
 chmod 700 "$WORK/rootfs/root/.ssh"
 chmod 711 "$WORK/rootfs/var/empty"
-if [ ! -e "$OUT/id_ed25519_test" ]; then
-    ssh-keygen -q -t ed25519 -N '' -f "$OUT/id_ed25519_test" >/dev/null
+if [ "${TESTKEY_MODE:-1}" = "1" ]; then
+    if [ ! -e "$OUT/id_ed25519_test" ]; then
+        ssh-keygen -q -t ed25519 -N '' -f "$OUT/id_ed25519_test" >/dev/null
+    fi
+    SSH_PUBKEY_FILE="$OUT/id_ed25519_test.pub"
+else
+    SSH_PUBKEY_FILE="${SSH_PUBKEY:?}"
 fi
-cp "$OUT/id_ed25519_test.pub" "$WORK/rootfs/root/.ssh/authorized_keys"
+cp "$SSH_PUBKEY_FILE" "$WORK/rootfs/root/.ssh/authorized_keys"
 chmod 600 "$WORK/rootfs/root/.ssh/authorized_keys"
-cat >> "$WORK/rootfs/etc/ssh/sshd_config" <<'SSHD'
-PermitRootLogin yes
-PasswordAuthentication yes
+cat >> "$WORK/rootfs/etc/ssh/sshd_config" <<SSHD
+$SSH_PERMIT
+$SSH_PASSWD
 PubkeyAuthentication yes
 SSHD
 
@@ -258,6 +283,12 @@ Size:        $IMG_SIZE (MBR + one ext4 partition, label ALPINEUSB)
 Root UUID:   $ROOT_UUID
 Root login:  root / root  (serial ttyS0 getty; change for real use)
 SSH key:     $OUT/id_ed25519_test (bench key, authorized for root)
+
+Production build (no bench credentials):
+  BENCH_MODE=0 SSH_PUBKEY=/path/to/id_ed25519.pub \
+      scripts/build_alpine_usb.sh
+  -> root password locked (or ROOT_PW_HASH), PasswordAuthentication no,
+     PermitRootLogin prohibit-password, authorized key from SSH_PUBKEY.
 SSH login:   ssh -i $OUT/id_ed25519_test -p 2222 root@127.0.0.1
 
 Boot inside QEMU using the stage-1 USB bootstrap:

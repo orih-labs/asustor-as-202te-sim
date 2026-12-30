@@ -46,6 +46,10 @@ as mine, so I decided to try it myself. What do I have to lose?
   external initramfs), QEMU L3 test and custom `.img` L2 update-flow result.
 - `docs/HARDWARE-AS-202TE.md` — board photos/connector notes and serial
   header observations.
+- `docs/KERNEL-CONFIG-CHECKLIST.md` — bootstrap/modern-kernel config
+  checklist derived from the official ASUSTOR `linux-3.4.26-i386.config`
+  (`asgpl`): what stage-1 carries, what Alpine provides, what still needs
+  porting (I2C/GPIO/SPI/LEDs).
 - `docs/ADM-REVERSE-ENGINEERING.md` — ADM 3.5.9 reverse-engineering map:
   boot/service graph, hardware controllers (SATA/e1000/USB/SPI/I2C/GPIO/
   fan/LED/buzzer), storage/volumes/shared memory, web/auth, update/recovery
@@ -108,6 +112,9 @@ as mine, so I decided to try it myself. What do I have to lose?
   and SSH port forwarding).
 - `scripts/test_alpine_usb_qemu.sh` — automated QEMU validation of the
   Alpine USB image (bootstrap -> kexec -> OpenRC -> DHCP -> SSH login).
+- `scripts/test_bootstrap_dump.sh` — QEMU test of the stage-1
+  `bootstrap=dumpflash` / `bootstrap=shell` modes (no MTD in QEMU; real dump
+  path validated on hardware later).
 - `sim/seed/shm/` — synthetic `.nas.summary/.nas.diskstat/.nas.partstat`,
   `/HALINFO` and semaphore mocks.
 
@@ -139,6 +146,8 @@ python3 sim/tools/l2bootstrap.py
 scripts/test_alpine_l3.sh
 # 10. validation Alpine USB image + interactive QEMU boot (root/root)
 scripts/build_alpine_usb.sh
+# production variant (root password locked, key-only SSH):
+#   BENCH_MODE=0 SSH_PUBKEY=/path/to/id_ed25519.pub scripts/build_alpine_usb.sh
 scripts/run_alpine_usb_qemu.sh
 scripts/test_alpine_usb_qemu.sh   # automated SSH/DHCP validation
 ```

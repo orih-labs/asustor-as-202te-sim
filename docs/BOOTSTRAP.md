@@ -86,6 +86,30 @@ The build script also:
   `CONFIG_PHYSICAL_ALIGN=0x400000`;
 - builds with `KCFLAGS="-mno-movbe -fno-pic -fno-pie -fcommon ..."`.
 
+## Stage-1 dumpflash and shell modes (2026-12-30)
+
+`bootstrap/init` now supports extra kernel-cmdline modes (default behaviour
+unchanged, `bootstrap=kexec`):
+
+| Mode / options | Effect |
+|---|---|
+| `bootstrap=shell` | interactive BusyBox shell in stage-1 (inspect disks/MTD manually) |
+| `bootstrap=dumpflash` | read-only dump of the largest `/dev/mtd*` (the 16 MB SPI NOR) |
+| `dumpmode=serial` (default) | `base64(gzip(/dev/mtd0))` between `___DUMP_BEGIN___`/`___DUMP_END___` markers (decodable by `sim/tools/parse_serial_dump.py`) |
+| `dumpmode=file` / `both` | raw `.bin` + `.sha256` written to a **separate rw USB device** selected by `dumpdev=/dev/sdX`, `dumpuuid=` or `dumplabel=` (default label `DUMPUSB`; the boot partition is never written) |
+| `dumpafter=poweroff` (default) / `shell` / `kexec` | what happens after the dump |
+
+QEMU test (`scripts/test_bootstrap_dump.sh`) — **PASS**: dumpflash mode
+reports "no SPI-NOR MTD device found" in QEMU and does **not** kexec; shell
+mode starts the interactive shell. The real dump path (markers + base64
+payload) requires the CE5300 flash controller and is only validated on
+hardware. Default kexec behaviour re-validated: `test_bootstrap_l3.sh`
+**PASS**, `test_alpine_usb_qemu.sh` **PASS**.
+
+Example (real hardware, later phase): boot USB with a second stick labeled
+`DUMPUSB` and append
+`bootlabel=BOOTUSB bootstrap=dumpflash dumpmode=both dumpafter=shell`.
+
 ## Recovery-probe kernel support (2026-12-30)
 
 `bootstrap/kbl_recovery.config` is appended to `kbl_defconfig` by the build
@@ -277,12 +301,22 @@ Linux as202te 7.3.9-0-lts #1-Alpine SMP PREEMPT_DYNAMIC ... i686 Linux
 ```
 
 Current image hash (rebuilt on every `build_alpine_usb.sh` run; root UUID
-changes each build): `c67a6418d147fa3f75208e1fff91d9ed0e0f19fbce5d06147d62d08d0efd3119` (root UUID `09bb5dfc-a809-434a-9e7c-4142a7826a83` at build time).
+changes each build): `549df0270aeebb632498897edcfe393668b3fa0c7afbe2d16fb6854e542b2daf` (root UUID `4af2c963-e2ec-46ca-b721-61533d7c87cf` at build time).
 
-This is a **QEMU validation image**, not yet a real-hardware-tested system:
-the root password and SSH key are bench values (change/remove them before real
-use), and AS-202TE-specific hardware drivers (Etron USB, RTL8211E, SATA,
-fan/LEDs) still need validation on the board. The full module set from
+This is a **QEMU validation image**, not yet a real-hardware-tested system.
+The default build uses bench credentials for the automated tests; for a
+real-device image build with production credentials:
+
+```bash
+BENCH_MODE=0 SSH_PUBKEY=/path/to/id_ed25519.pub scripts/build_alpine_usb.sh
+# (optionally also ROOT_PW_HASH=<openssl passwd -6 hash> for serial login)
+```
+
+`BENCH_MODE=0` locks the root password (or uses `ROOT_PW_HASH`), sets
+`PasswordAuthentication no` / `PermitRootLogin prohibit-password` and
+authorizes only the key given by `SSH_PUBKEY`. AS-202TE-specific hardware
+drivers (Etron USB, e1000 GBE, SATA AHCI, fan/LEDs) still need validation on
+the board. The full module set from
 `modloop-lts` is not embedded; only the initramfs module tree is copied into
 the rootfs.
 

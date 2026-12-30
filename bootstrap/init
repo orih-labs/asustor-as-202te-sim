@@ -32,14 +32,35 @@ echo "AS-202TE kexec USB bootstrap init, PID:$$"
 echo "----------------------------------------"
 
 # Parse bootuuid=/bootlabel=/bootdev= from the kernel command line.
+# Extra modes (all optional, default behaviour is unchanged kexec):
+#   bootstrap=kexec|shell|dumpflash
+#   dumpmode=serial|file|both      dumpflash: console base64(gzip(mtd)) and/or
+#                                  file on a separate rw USB device
+#   dumpdev=/dev/sdX | dumpuuid= | dumplabel=   target USB device for file dumps
+#   dumpname=as202te-flash         output basename for file dumps
+#   dumpafter=poweroff|shell|kexec what to do after dumpflash finishes
 BOOT_UUID=""
 BOOT_LABEL=""
 BOOT_DEV=""
+BOOT_MODE="kexec"
+DUMP_MODE="serial"
+DUMP_NAME="as202te-flash"
+DUMP_DEV=""
+DUMP_DEV_UUID=""
+DUMP_DEV_LABEL="DUMPUSB"
+DUMP_AFTER="poweroff"
 for arg in $(cat /proc/cmdline); do
     case "$arg" in
         bootuuid=*)  BOOT_UUID="${arg#bootuuid=}" ;;
         bootlabel=*) BOOT_LABEL="${arg#bootlabel=}" ;;
         bootdev=*)   BOOT_DEV="${arg#bootdev=}" ;;
+        bootstrap=*) BOOT_MODE="${arg#bootstrap=}" ;;
+        dumpmode=*)  DUMP_MODE="${arg#dumpmode=}" ;;
+        dumpname=*)  DUMP_NAME="${arg#dumpname=}" ;;
+        dumpdev=*)   DUMP_DEV="${arg#dumpdev=}" ;;
+        dumpuuid=*)  DUMP_DEV_UUID="${arg#dumpuuid=}" ;;
+        dumplabel=*) DUMP_DEV_LABEL="${arg#dumplabel=}" ;;
+        dumpafter=*) DUMP_AFTER="${arg#dumpafter=}" ;;
     esac
 done
 
@@ -101,28 +122,132 @@ boot_from_device() {
     return 1
 }
 
-# Let USB storage enumerate (up to ~10 s), then try explicitly configured
-# device/label/UUID first.
-i=0
-while [ $i -lt 50 ]; do
-    mdev -s 2>/dev/null
-    if ls /dev/sd? /dev/sd?[0-9] /dev/sd?[0-9][0-9] >/dev/null 2>&1; then
-        break
+# ---------- dumpflash helpers (read-only) ----------
+
+# Pick the largest MTD device (the 16 MB SPI NOR on real hardware).
+pick_mtd() {
+    best=""
+    bestsz=0
+    for d in /sys/class/mtd/mtd*; do
+        [ -d "$d" ] || continue
+        n="${d##*/}"
+        sz=0
+        [ -r "$d/size" ] && sz="$(cat "$d/size")"
+        case "$sz" in
+            ''|*[!0-9]*) sz=0 ;;
+        esac
+        if [ "$sz" -gt "$bestsz" ]; then
+            best="$n"
+            bestsz="$sz"
+        fi
+    done
+    # messages go to stderr so the console shows them; stdout only carries
+    # the device path (this function is used via command substitution)
+    if [ -z "$best" ]; then
+        echo "dumpflash: no SPI-NOR MTD device found (QEMU has none; on the" \
+             "AS-202TE this is /dev/mtd0, s25fl129p1, 16 MB)" >&2
+        return 1
     fi
-    sleep 0.2
-    i=$((i + 1))
-done
+    echo "dumpflash: /dev/$best name=$(cat /sys/class/mtd/$best/name)" \
+         "size=$bestsz erasesize=$(cat /sys/class/mtd/$best/erasesize)" >&2
+    echo "/dev/$best"
+}
 
-dev="$(find_boot_device 2>/dev/null)"
-if [ -n "$dev" ] && boot_from_device "$dev"; then
-    :
-fi
+# Read-only dump to the console as base64(gzip(mtd)) between markers that
+# sim/tools/parse_serial_dump.py can decode (same format as NEXT-STEPS.md).
+do_serial_dump() {
+    mtd="$1"
+    echo "___DUMP_BEGIN___"
+    dd if="$mtd" bs=64k 2>/dev/null | gzip -9 | base64
+    echo "___DUMP_END___"
+    echo "dumpflash: serial dump finished"
+}
 
-# Scan all USB-style SCSI disk nodes; partitions first, then whole disks.
-for dev in /dev/sd?[0-9][0-9] /dev/sd?[0-9] /dev/sd?; do
-    [ -b "$dev" ] || continue
-    boot_from_device "$dev" || true
-done
+# Read-only dump to a separate rw USB device (never the boot partition).
+do_file_dump() {
+    mtd="$1"
+    ddev=""
+    if [ -n "$DUMP_DEV" ]; then
+        ddev="$DUMP_DEV"
+    elif [ -n "$DUMP_DEV_UUID" ]; then
+        ddev="$(blkid -U "$DUMP_DEV_UUID" 2>/dev/null || findfs "UUID=$DUMP_DEV_UUID" 2>/dev/null)"
+    else
+        ddev="$(blkid -L "$DUMP_DEV_LABEL" 2>/dev/null || findfs "LABEL=$DUMP_DEV_LABEL" 2>/dev/null)"
+    fi
+    if [ -z "$ddev" ] || [ ! -b "$ddev" ]; then
+        echo "dumpflash: no dump device found (dumpdev=/dumpuuid=/dumplabel=)"
+        return 1
+    fi
+    mkdir -p /mnt/dump
+    if ! mount -t auto -o rw "$ddev" /mnt/dump 2>/dev/null; then
+        echo "dumpflash: cannot mount dump device $ddev rw"
+        return 1
+    fi
+    echo "dumpflash: writing $ddev -> /mnt/dump/$DUMP_NAME.bin"
+    dd if="$mtd" of="/mnt/dump/$DUMP_NAME.bin" bs=64k 2>/dev/null \
+        || { echo "dumpflash: dd failed"; umount /mnt/dump 2>/dev/null; return 1; }
+    sync
+    sha256sum "/mnt/dump/$DUMP_NAME.bin" > "/mnt/dump/$DUMP_NAME.bin.sha256"
+    sync
+    echo "dumpflash: file dump finished ($(sha256sum /mnt/dump/$DUMP_NAME.bin))"
+    umount /mnt/dump 2>/dev/null
+}
 
-echo "no bootable USB partition found; falling back to shell"
-exec /bin/busybox sh
+# ---------- bootstrap mode dispatch ----------
+
+run_kexec_scan() {
+    # Let USB storage enumerate (up to ~10 s), then try explicitly configured
+    # device/label/UUID first.
+    i=0
+    while [ $i -lt 50 ]; do
+        mdev -s 2>/dev/null
+        if ls /dev/sd? /dev/sd?[0-9] /dev/sd?[0-9][0-9] >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.2
+        i=$((i + 1))
+    done
+
+    dev="$(find_boot_device 2>/dev/null)"
+    if [ -n "$dev" ] && boot_from_device "$dev"; then
+        :
+    fi
+
+    # Scan all USB-style SCSI disk nodes; partitions first, then whole disks.
+    for dev in /dev/sd?[0-9][0-9] /dev/sd?[0-9] /dev/sd?; do
+        [ -b "$dev" ] || continue
+        boot_from_device "$dev" || true
+    done
+
+    echo "no bootable USB partition found; falling back to shell"
+    exec /bin/busybox sh
+}
+
+case "$BOOT_MODE" in
+    shell)
+        echo "bootstrap shell ready (interactive; 'poweroff -f' to exit)"
+        exec /bin/busybox sh
+        ;;
+    dumpflash)
+        mtd="$(pick_mtd)" || {
+            case "$DUMP_AFTER" in
+                shell) exec /bin/busybox sh ;;
+                kexec) run_kexec_scan ;;
+                *)      poweroff -f ;;
+            esac
+        }
+        case "$DUMP_MODE" in
+            file)  do_file_dump "$mtd" ;;
+            both)  do_file_dump "$mtd" ; do_serial_dump "$mtd" ;;
+            serial|*) do_serial_dump "$mtd" ;;
+        esac
+        case "$DUMP_AFTER" in
+            shell) exec /bin/busybox sh ;;
+            kexec) run_kexec_scan ;;
+            *)      poweroff -f ;;
+        esac
+        ;;
+    kexec|*)
+        run_kexec_scan
+        ;;
+esac
