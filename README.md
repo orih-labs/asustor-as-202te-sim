@@ -24,6 +24,10 @@ project: I want to keep using the hardware I already own, but run a modern,
 maintained Linux system instead (target: Alpine Linux x86 booting from USB),
 while preserving the internal ADM install and data disks.
 
+The goal of this project is to run an updated Linux firmware version on my
+ASUSTOR. I could not find anyone who had already done this with a model as old
+as mine, so I decided to try it myself. What do I have to lose?
+
 ## Repository layout
 
 - `docs/DESIGN.md` — 3-layer simulator architecture (L1 formats, L2 real
