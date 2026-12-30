@@ -37,6 +37,12 @@
 3. Package the new `bzImage` + `initramfs` into `.img` with `fwimg.py build`
    (keeping the original `builtin.tgz` or a dummy) and flash via `fwupdate`
    (or the CEFDK/MFH path).
+   - Toolchain note: the `asustor-kbl` Linux 3.4.26 tree does **not** build
+     unmodified with the host's modern gcc 14/binutils 2.44 (missing
+     `compiler-gcc14.h`, `BUG()` inline-asm `%c0` constraints rejected when
+     `CONFIG_DEBUG_BUGVERBOSE` is on, and old per-cpu asm in
+     `asm/current.h` rejected by the new assembler). Use an older i686
+     toolchain or port the small set of build fixes before L3.
 4. **Safety prerequisites:** working serial console + full 16 MB flash dump +
    tested recovery before any write. The serial RX path is working and shows
    the root console/CEFDK/RedBoot shells; the immediate next step is the

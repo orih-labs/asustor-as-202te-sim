@@ -41,12 +41,16 @@
   check (press Enter at the ADM console prompt) and confirmation of the
   board-side RX/TX wiring.
 - Unknown MFH entries in `0x80800..0xb15f0`, `0x1315f0..0x170a04` and the
-  trailing `0xaa` bytes at `0xffff56..0x1000000`.
+  trailing `0xaa` bytes at `0xffff56..0x1000000`. (The `0..0x80000` CEFDK
+  region is inferred from `mfh_cefdk_stages_3` in `libmfh.so`: six stage
+  entries totaling exactly `0x80000`; see `docs/L2.md`.)
 - HDMI boot console still requires a custom kernel display/fbcon port
   (stock kernel lacks fbcon/simplefb; SMD/GDL modules are proprietary and
   loaded late in Media mode).
 - L3 (QEMU full-system) validation of the custom bootstrap `.img`
   (`bzImage` with `CONFIG_KEXEC=y` + USB initramfs scanning by UUID/label,
-  then kexec into Alpine) not started yet.
+  then kexec into Alpine) not started yet. Host gcc 14/binutils 2.44 also
+  needs an older i686 toolchain (or small kernel build patches) for the
+  `asustor-kbl` 3.4.26 tree; see `docs/MODIFIED-FIRMWARE-PLAN.md`.
 - Do **not** write real SPI flash until a full dump/backup and recovery path
   are proven.
