@@ -1,4 +1,5 @@
 #!/bin/busybox sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 #
 # AS-202TE / CE5315 kexec USB bootstrap init.
 # Runs from the initramfs loaded by CEFDK/RedBoot (or QEMU -initrd).

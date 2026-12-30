@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """mfhtool.py - CEFDK Master Flash Header (MFH) parser / builder / signer.
 
 Format reverse engineered from libmfh.so (ADM 3.5.9.RWM1, i386) and confirmed

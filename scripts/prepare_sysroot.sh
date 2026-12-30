@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Rebuilds sim/sysroot and sim/seed/shm from an official ASUSTOR firmware image.
 # Usage: scripts/prepare_sysroot.sh /path/to/X86_3.5.9.RWM1.img
 set -euo pipefail

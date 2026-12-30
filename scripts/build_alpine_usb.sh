@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Build a bootable Alpine Linux 3.25.1 x86 USB disk image for bootstrap/QEMU.
 #
 # Output:

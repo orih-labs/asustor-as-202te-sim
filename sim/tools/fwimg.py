@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """fwimg.py - parse, verify and BUILD Asustor ADM firmware .img files.
 
 Format reverse-engineered from X86_3.5.9.RWM1.img + fwupdate/libnasman disassembly:

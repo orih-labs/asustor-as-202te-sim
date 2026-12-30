@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # sandbox.sh <sysroot_dir> [qemu-i386 args...]
 # Runs the static x86_64 qemu-i386 inside an unprivileged proot sandbox rooted
 # at <sysroot_dir>.  A private tmpfs directory under /dev/shm is bind-mounted

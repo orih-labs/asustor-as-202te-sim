@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Package the bootstrap bzImage + external initramfs + original builtin.tgz
 # into an ADM .img with fwimg.py (newer version 3.6.0.RAAA).
 #

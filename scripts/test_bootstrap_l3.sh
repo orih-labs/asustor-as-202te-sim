@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # L3 QEMU test of the USB kexec bootstrap:
 #   1) boot the built bootstrap kernel + external initramfs in QEMU i386
 #   2) let it scan a synthetic USB disk (ext4, label BOOTUSB) for /boot

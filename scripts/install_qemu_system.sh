@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Fetches qemu-system-i386 (x86_64 host binary) and its runtime libraries into
 # sim/tools/qsys without root, using apt-get download + dpkg-deb -x.
 set -euo pipefail

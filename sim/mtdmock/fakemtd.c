@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
 /* Minimal i386 LD_PRELOAD shim emulating the two MTD ioctls used by libmfh.
  * Built freestanding (-nostdlib) so no 32-bit libc/toolchain is needed.
  * Backed by a regular file (e.g. /dev/mtd0) inside the sandbox.

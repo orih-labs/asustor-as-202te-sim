@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Fetches qemu-user (static i386 emulator) and proot into sim/tools without root.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

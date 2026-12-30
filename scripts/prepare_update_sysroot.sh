@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Creates sim/sysroot_update (isolated copy used for real `fwupdate fwupdate`
 # flow tests) from sim/sysroot.
 set -euo pipefail

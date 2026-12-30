@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Full L3 QEMU test: stage-1 bootstrap -> kexec -> Alpine Linux 3.25.1 x86
 # kernel/initramfs -> ext4 root partition -> userspace marker on ttyS0.
 #

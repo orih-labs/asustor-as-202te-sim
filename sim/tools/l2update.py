@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """l2update.py - end-to-end L2 test of the REAL fwupdate update flow.
 
 Runs the real i386 /usr/sbin/fwupdate (ADM 3.5.9.RWM1) with:

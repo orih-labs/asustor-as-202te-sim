@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 param(
     [string]$Port = "COM4",
     [int]$Baud = 115200,

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Creates the synthetic /dev/shm mocks used by the L2 simulator.
 
 All files are tiny synthetic stand-ins (no vendor data):

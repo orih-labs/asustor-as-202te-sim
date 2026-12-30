@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Boot the generated Alpine USB image in QEMU via the stage-1 USB bootstrap.
 # Interactive serial console (login root / root).
 set -euo pipefail

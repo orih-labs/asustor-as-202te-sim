@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """parse_serial_dump.py - reconstruct a 16 MB SPI flash dump from a serial log.
 
 Offline helper for the read-only dump procedure in

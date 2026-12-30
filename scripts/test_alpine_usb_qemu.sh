@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Automated QEMU validation of out/alpine-usb/alpine-usb.img:
 # stage-1 bootstrap -> kexec -> Alpine -> OpenRC -> DHCP -> SSH login.
 set -euo pipefail

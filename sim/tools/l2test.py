@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """L2 test suite: real ADM 3.5.9 fwupdate (i386) under qemu-i386 with a mocked sysroot.
 
 Runs the actual /usr/sbin/fwupdate check_fw_valid against synthetic images and
