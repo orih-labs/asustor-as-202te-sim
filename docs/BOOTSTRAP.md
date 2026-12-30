@@ -174,10 +174,13 @@ ALPINE_DIR=/path/to/cache scripts/test_alpine_l3.sh
 `scripts/build_alpine_usb.sh` produces a 256 MB partitioned USB disk image
 (MBR + one ext4 partition, label `ALPINEUSB`) in `out/alpine-usb/`:
 
-- `alpine-usb.img` (plus `.sha256`, `README.txt`, `root-uuid.txt`)
-- Alpine 3.25.1 x86 rootfs (minirootfs) with **OpenRC** installed, rootfs
-  modules copied from the augmented initramfs (USB EHCI/UHCI/xHCI, SCSI,
-  sd_mod, ext4, e1000, etc.)
+- `alpine-usb.img` (plus `.sha256`, `README.txt`, `root-uuid.txt`,
+  `id_ed25519_test` / `.pub`)
+- Alpine 3.25.1 x86 rootfs (minirootfs) with **OpenRC**, **OpenSSH** and
+  **mdadm** installed; rootfs modules copied from the augmented initramfs
+  (USB EHCI/UHCI/xHCI, usb-storage/UAS, SCSI/sd_mod, SATA AHCI/libata,
+  RAID0/1/10/456 + async/RAID6 deps, ext4/jbd2/mbcache, e1000/e1000e/realtek
+  PHY, vfat, etc.)
 - `/boot/bzImage` = Alpine `vmlinuz-lts` 7.3.9-0-lts
 - `/boot/ramdisk` = Alpine `initramfs-lts` with sd_mod/ext4/jbd2/mbcache/crc16
   injected from `modloop-lts`
@@ -208,6 +211,9 @@ QEMU_NIC='user,model=e1000,hostfwd=tcp:127.0.0.1:2222-:22' \
 ssh -i out/alpine-usb/id_ed25519_test -p 2222 \
     -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
     root@127.0.0.1
+
+# automated QEMU validation (boots, waits for SSH, checks release/network)
+scripts/test_alpine_usb_qemu.sh
 ```
 
 Validated with the same QEMU chain (stage-1 bootstrap -> kexec -> Alpine
@@ -243,7 +249,7 @@ Linux as202te 7.3.9-0-lts #1-Alpine SMP PREEMPT_DYNAMIC ... i686 Linux
 ```
 
 Current image hash (rebuilt on every `build_alpine_usb.sh` run; root UUID
-changes each build): `7a0719158e6e63a05b2066339c830753f0c633f674277ed4ef3a2bc673d3a357` (root UUID `a760213d-11d4-48ad-9947-523bb45d444a` at build time).
+changes each build): `7ef802e1c4e32e66c6a6b6919ef159edea5b598295cb1f1b979999000f1c2bc5` (root UUID `0cd57a95-829f-4959-8c7e-e0bcc831b36d` at build time).
 
 This is a **QEMU validation image**, not yet a real-hardware-tested system:
 the root password and SSH key are bench values (change/remove them before real

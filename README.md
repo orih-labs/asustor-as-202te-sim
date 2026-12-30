@@ -99,6 +99,8 @@ as mine, so I decided to try it myself. What do I have to lose?
 - `scripts/run_alpine_usb_qemu.sh` — interactive QEMU runner for that image
   (bootstrap -> kexec -> Alpine login on ttyS0; set `QEMU_NIC` for networking
   and SSH port forwarding).
+- `scripts/test_alpine_usb_qemu.sh` — automated QEMU validation of the
+  Alpine USB image (bootstrap -> kexec -> OpenRC -> DHCP -> SSH login).
 - `sim/seed/shm/` — synthetic `.nas.summary/.nas.diskstat/.nas.partstat`,
   `/HALINFO` and semaphore mocks.
 
@@ -131,6 +133,7 @@ scripts/test_alpine_l3.sh
 # 10. validation Alpine USB image + interactive QEMU boot (root/root)
 scripts/build_alpine_usb.sh
 scripts/run_alpine_usb_qemu.sh
+scripts/test_alpine_usb_qemu.sh   # automated SSH/DHCP validation
 ```
 
 Expected: `l2test.py` -> `RESULT: ALL PASS`; `l2update.py` -> `RESULT: PASS`;

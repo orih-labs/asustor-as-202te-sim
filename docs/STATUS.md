@@ -48,8 +48,11 @@
     DHCP networking on `eth0`, sshd (bench password + test key), and full
     Alpine 3.25.1 rootfs; validated interactively in QEMU through
     bootstrap/kexec to `as202te:~#` login, and via QEMU user-net e1000 +
-    hostfwd SSH login (`SSH_OK`, `uid=0(root)`, `eth0 10.0.2.15`). Output in
-    gitignored `out/alpine-usb/`.
+    hostfwd SSH login (`SSH_OK`, `uid=0(root)`, `eth0 10.0.2.15`). Image also
+    carries SATA AHCI/libata, RAID (mdadm + raid0/1/10/456 modules) and
+    network/PHY modules; automated validation in
+    `scripts/test_alpine_usb_qemu.sh` — **PASS**. Output in gitignored
+    `out/alpine-usb/`.
   - `fwimg.py` sidecar `.cksum` generation fixed to use real POSIX `cksum`
     (not zlib crc32).
 - `docs/L2.md` documents the whole L2 stack, MFH format, reconstructed flash
