@@ -1,38 +1,55 @@
-# Observações da placa (fotos do usuário)
+# Board notes (user photos)
 
-- Silkscreen da placa: `MB,AS-30XT,V1.5` / `P/N:08D1-L0401001-150`.
-- Memórias Samsung K4B2G1646Q (DDR3) visíveis; SoC sob dissipador; HDMI,
-  RJ45, USB, SATA, bateria CR2032, buzzer.
-- Na borda inferior (foto 1/2), lado a lado:
-  - **J1**: header preto 2×4 (8 pinos), sem rótulo de função;
-  - **CON3**: conector branco 4 pinos, ao lado do J1;
-  - **CON8**: footprint de 4 pads sem conector, à esquerda.
-- Medições iniciais do usuário no J1 (2×4): apenas 1 pino GND por
-  continuidade; com o NAS ligado nenhum pino fica em 3,3 V "cheio"
-  (≈3,1 V no máximo).
-- Em ASUSTOR, o console serial costuma ser um header de **4 pinos**
-  (ex.: AS604T `J6`, pinout aproximado `TX,GND,RX,VCC`, 3,3 V TTL; AS5304T
-  `SIO UART` 4 pinos), muitas vezes sem rótulo. Portanto **não é garantido
-  que o console esteja no J1 2×4**: CON3 (4 pinos) é um candidato
-  alternativo a medir, mas pode ser conector de fan (risco de 5/12 V) ou
-  outra função — medir tensões com multímetro antes de encostar o adaptador.
-- Nunca conectar VCC do adaptador; FT232 em 3,3 V; começar somente com
-  RX+GND, um pino por vez, 115200 8N1.
+- Board silkscreen: `MB,AS-30XT,V1.5` / `P/N:08D1-L0401001-150`.
+- Visible Samsung K4B2G1646Q DDR3 chips; SoC under heatsink; HDMI, RJ45, USB,
+  SATA, CR2032 battery, buzzer.
+- Along the bottom edge (photos 1/2), side by side:
+  - **J1**: black 2x4 header (8 pins), no function silkscreen;
+  - **CON3**: white 4-pin connector next to J1;
+  - **CON8**: footprint of 4 unpopulated pads, to the left.
+- Initial user measurements on J1 (2x4): only one GND pin by continuity; with
+  the NAS powered on no pin shows a full 3.3 V (~3.1 V max).
+- On ASUSTOR boards, the serial console is usually a **4-pin header** (e.g.
+  AS604T `J6`, approximate pinout `TX,GND,RX,VCC`, 3.3 V TTL; AS5304T
+  `SIO UART` 4 pins), often unlabelled. Therefore **it is not guaranteed that
+  the console is on the 2x4 J1**: CON3 (4 pins) was an alternative candidate
+  to measure, but it could be a fan connector (5/12 V risk) or something else
+  — measure voltages with a multimeter before connecting the adapter.
+- Never connect the adapter VCC; use 3.3 V FT232; start with RX+GND only, one
+  pin at a time, 115200 8N1.
 
-## Correção (confirmado pelo usuário)
-- **CON3 é o conector do painel frontal**, não UART. Descartar CON3 para o
-  console serial.
-- O candidato a UART/console continua sendo o **J1 (2×4, 8 pinos)**, ainda
-  sem pinagem publicada; CON8 (footprint de 4 pads) e outros headers da placa
-  ficam como candidatos alternativos caso o J1 não apresente tráfego de
-  console no boot.
+## Correction (confirmed by user)
 
-## Candidato adicional observado em foto (2026-12-29)
-- Na borda superior da placa (foto nova), próximo ao dissipador, há um
-  **header preto de 4 pinos sem qualquer silkscreen**, ao lado de um conector
-  branco de 4 pinos (provável fan) e de fileiras de furos não populados.
-- Pela aparência (header macho 4 pinos sem rótulo, padrão de debug UART da
-  ASUSTOR; comparar com AS604T `J6` ~`TX,GND,RX,VCC`), é um candidato forte
-  a ser o console serial (`ttyS0`, 3,3 V TTL, 115200 8N1). Medir antes:
-  continuidade com GND, tensões dos 4 pinos com NAS ligado; descartar se
-  houver 5 V/12 V; depois captura somente-leitura com RX do FT232 em 3,3 V.
+- **CON3 is the front-panel connector**, not UART. Discard CON3 as a serial
+  console candidate.
+- The UART/console candidate remains **J1 (2x4, 8 pins)**, still without a
+  published pinout; CON8 (4-pad footprint) and other board headers remain
+  alternative candidates if J1 shows no console traffic at boot.
+
+## Additional candidate observed in a photo (2026-12-29)
+
+- On the top edge of the board (new photo), near the heatsink, there is an
+  **unlabelled black 4-pin male header**, next to a white 4-pin connector
+  (likely fan) and rows of unpopulated holes.
+- Given its appearance (unlabelled 4-pin male header, ASUSTOR debug UART
+  pattern; compare AS604T `J6` ~`TX,GND,RX,VCC`), it is a strong candidate for
+  the serial console (`ttyS0`, 3.3 V TTL, 115200 8N1). Measure first:
+  continuity to GND, voltages on the 4 pins with NAS powered on; discard if
+  5 V/12 V is present; then read-only capture with the FT232 RX at 3.3 V.
+
+## Update (2026-12-30): serial console fully decoded
+
+- The console was successfully decoded on the board's serial header (see
+  `docs/serial-console/`). The signal is **UART 115200 8N1 with inverted
+  polarity** (idle low, start bit high, logic 1 = low). Therefore a standard
+  FT232 UART sees garbage at every baud rate.
+- Solution without extra hardware: FT232R async bit-bang at 800 kbaud (RX
+  sampled at ~807.5 kSa/s) with software 8N1 inverted decoding; the same
+  script implements TX as 70-sample frames on TXD.
+- Decoded boot chain: CEFDK/BIOS v0.28 (build 04/08/13) -> RedBoot 1.0023 ->
+  Linux 3.4.26 -> ADM 3.5.9.RWM1 -> interactive root console prompt
+  (`Please press Enter to activate this console.`). The full log is in
+  `docs/serial-console/boot-log-3.5.9.RWM1.txt`.
+- Still pending: confirm the TX path on the live board and record the exact
+  header pin numbering used; do not start bridging/rewiring based only on
+  guesses.

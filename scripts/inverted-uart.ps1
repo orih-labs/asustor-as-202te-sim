@@ -1,22 +1,23 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-  Console serial "invertido" para Asustor AS-202TE via FT232R (COM) em modo bit-bang.
+  Inverted serial console for Asustor AS-202TE via FT232R (COM) in bit-bang mode.
 
 .DESCRIPTION
-  O console ttyS0 do NAS fala UART 115200 8N1 com polaridade INVERTIDA
-  (idle = nivel BAIXO, start bit = nivel ALTO). O modo UART normal do FT232
-  nao decodifica isso, entao este script:
-    - RX: amostra o pino RXD em bit-bang a 800 kbaud (~807,5 kSa/s uniformes)
-          e decodifica por software (k ~6,90 amostras/bit, invertido, 8N1).
-    - TX: escreve um buffer pre-calculado no pino TXD (D0); no async bit-bang
-          cada byte escrito sai como 1 amostra no clock de amostragem, entao
-          1 caractere = 10 bits x 7 amostras = 70 bytes.
+  The NAS ttyS0 console is UART 115200 8N1 with INVERTED polarity
+  (idle = LOW, start bit = HIGH). The FT232 normal UART mode cannot decode
+  it, so this script:
+    - RX: samples the RXD pin in bit-bang mode at 800 kbaud (~807.5 kSa/s
+          uniformly) and decodes in software (k ~6.90 samples/bit, inverted,
+          8N1).
+    - TX: writes a precomputed buffer to TXD (D0); in async bit-bang each
+          written byte leaves as 1 sample at the sampling clock, so
+          1 character = 10 bits x 7 samples = 70 bytes.
 
-  Modos:
-    capture <segundos> <OutBase> [-K 0]      captura e decodifica (K=0 => auto)
-    send    [-Text "cmd"] [-WaitAfter 3]     envia texto e decodifica a resposta
-    terminal                                interativo (Ctrl+C para sair)
+  Modes:
+    capture <seconds> <OutBase> [-K 0]       capture and decode (K=0 => auto)
+    send    [-Text "cmd"] [-WaitAfter 3]     send text and decode the reply
+    terminal                                 interactive (Ctrl+C to exit)
 
 .EXAMPLE
   .\inverted-uart.ps1 capture 300 boot1
@@ -36,10 +37,10 @@ param(
 
   [string]$Text = "`r`n",
   [double]$WaitAfter = 3,
-  [byte]$IdleRaw = 0,        # nivel bruto p/ logico 1 (idle/stop). 0 = invertido (padrao)
-  [double]$K = 0,            # amostras/bit; 0 = auto-calibracao (capture) / 6.90 (demais)
+  [byte]$IdleRaw = 0,        # raw level for logic 1 (idle/stop). 0 = inverted (default)
+  [double]$K = 0,            # samples/bit; 0 = auto-calibrate (capture) / 6.90 (others)
   [string]$SessionLog = '',
-  [string]$ComSerial = ''    # opcional: serial do FT232 (vazio = dispositivo 0)
+  [string]$ComSerial = ''    # optional: FT232 serial (empty = device 0)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -75,10 +76,10 @@ public static class InUart {
 
   public static int Config(IntPtr h, uint baud, byte idleRaw) {
     FT_SetBitMode(h, 0x00, 0x00);              // reset -> UART
-    int r = FT_SetBitMode(h, 0x01, 0x01);      // async bit-bang; D0 (TXD) saida
+    int r = FT_SetBitMode(h, 0x01, 0x01);      // async bit-bang; D0 (TXD) output
     r = FT_SetBaudRate(h, baud);
     uint w; byte[] b = { idleRaw };
-    FT_Write(h, b, 1, out w);                  // TXD em idle
+    FT_Write(h, b, 1, out w);                  // TXD at idle
     FT_Purge(h, 3);
     return r;
   }
@@ -99,14 +100,14 @@ public static class InUart {
     }
   }
 
-  // logico 1 (idle/stop) => idleRaw; logico 0 (start/0) => 1 - idleRaw
+  // logic 1 (idle/stop) => idleRaw; logic 0 (start/0) => 1 - idleRaw
   public static byte[] TxFrame(char c, int spb, byte idleRaw) {
     List<int> bits = new List<int>();
     bits.Add(0);                                 // start
     int ch = (int)c;
     for (int j = 0; j < 8; j++) bits.Add((ch >> j) & 1);
     bits.Add(1); bits.Add(1);                    // stop + idle
-    byte one = (byte)(idleRaw == 0 ? 0 : 1);     // nivel bruto do logico 1
+    byte one = (byte)(idleRaw == 0 ? 0 : 1);     // raw level for logic 1
     byte zero = (byte)(idleRaw == 0 ? 1 : 0);
     List<byte> buf = new List<byte>(bits.Count * spb);
     foreach (int b in bits) { byte v = b == 1 ? one : zero; for (int i = 0; i < spb; i++) buf.Add(v); }
@@ -126,16 +127,16 @@ public static class InUart {
     nv = 0; good = 0; ferr = 0; starts = new List<int>(); bytes = new List<byte>();
     int n = idx.Length; int p = 0;
     while (p < n) {
-      if (lvl[p] != 1) { p++; continue; }        // borda de subida bruta = start bit logico (invertido)
+      if (lvl[p] != 1) { p++; continue; }        // raw rising edge = logical start bit (inverted)
       int t0 = idx[p]; int q = p; int acc = 0;
       for (int j = 0; j < 8; j++) {
         int s = (int)Math.Round(t0 + (1.5 + j) * k);
         while (q < n - 1 && idx[q + 1] <= s) q++;
-        if (lvl[q] == 0) acc |= (1 << j);        // logico 1 = bruto 0
+        if (lvl[q] == 0) acc |= (1 << j);        // logic 1 = raw 0
       }
       int sStop = (int)Math.Round(t0 + 9.5 * k);
       while (q < n - 1 && idx[q + 1] <= sStop) q++;
-      if (lvl[q] == 0) {                          // stop logico 1 = bruto 0
+      if (lvl[q] == 0) {                          // logical stop 1 = raw 0
         nv++; byte b = (byte)acc; if (Good(b)) good++;
         starts.Add(t0); bytes.Add(b);
       } else ferr++;
@@ -151,7 +152,7 @@ public static class InUart {
       if (Good(bytes[i])) good++;
       if (i > 0 && starts[i] - starts[i - 1] > gap) {
         txt.AppendLine();
-        txt.AppendLine("===== [lacuna " + ((starts[i] - starts[i - 1]) / rate).ToString("F1") + " s @ " + (starts[i] / rate).ToString("F1") + " s] =====");
+        txt.AppendLine("===== [gap " + ((starts[i] - starts[i - 1]) / rate).ToString("F1") + " s @ " + (starts[i] / rate).ToString("F1") + " s] =====");
       }
       byte b = bytes[i];
       if (b == 10) txt.Append('\n');
@@ -173,12 +174,12 @@ public static class InUart {
         bestScore = score; bestK = k; bestNv = nv; bestGood = good; bestFerr = ferr;
       }
     }
-    if (bestK <= 0) { stats = "sem frames validos"; return ""; }
+    if (bestK <= 0) { stats = "no valid frames"; return ""; }
     List<int> starts; List<byte> bytes;
     Scan(idx, lvl, bestK, out nv, out good, out ferr, out starts, out bytes);
     string text = BuildText(starts, bytes, rate, out nv, out good);
     stats = "k=" + bestK.ToString("F2") + " (~" + (rate / bestK).ToString("F0") + " baud) | frames=" + nv +
-            " legiveis=" + good + " (" + (100.0 * good / Math.Max(1, nv)).ToString("F1") + "%) erros=" + ferr;
+            " readable=" + good + " (" + (100.0 * good / Math.Max(1, nv)).ToString("F1") + "%) errors=" + ferr;
     return text;
   }
 
@@ -187,7 +188,7 @@ public static class InUart {
     Scan(idx, lvl, k, out nv, out good, out ferr, out starts, out bytes);
     string text = BuildText(starts, bytes, rate, out nv, out good);
     stats = "k=" + k.ToString("F2") + " (~" + (rate / k).ToString("F0") + " baud) | frames=" + nv +
-            " legiveis=" + good + " (" + (100.0 * good / Math.Max(1, nv)).ToString("F1") + "%) erros=" + ferr;
+            " readable=" + good + " (" + (100.0 * good / Math.Max(1, nv)).ToString("F1") + "%) errors=" + ferr;
     return text;
   }
 }
@@ -198,7 +199,7 @@ public static class InUart {
 function Get-Capture {
   param($Seconds, $IdleRaw)
   $h = [AsInUart.InUart]::Open()
-  if ($h -eq [IntPtr]::Zero) { throw "FT_Open falhou (COM4 ocupada? driver ftd2xx ausente?)" }
+  if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed (COM4 busy? ftd2xx driver missing?)" }
   $r = [AsInUart.InUart]::Config($h, 800000, $IdleRaw)
   $idx = New-Object 'System.Collections.Generic.List[int]'
   $lvl = New-Object 'System.Collections.Generic.List[byte]'
@@ -220,7 +221,7 @@ switch ($Mode) {
 
   'capture' {
     $cap = Get-Capture -Seconds $Seconds -IdleRaw $IdleRaw
-    "CAPTURA: $($cap.Total) amostras em $($cap.Elapsed) ms (taxa $([math]::Round($cap.Rate)) Sa/s) | transicoes=$($cap.Idx.Count) | bitmode r=$($cap.ConfigResult)"
+    "CAPTURE: $($cap.Total) samples in $($cap.Elapsed) ms (rate $([math]::Round($cap.Rate)) Sa/s) | transitions=$($cap.Idx.Count) | bitmode r=$($cap.ConfigResult)"
 
     if ($OutBase -ne 'none') {
       $rawPath = "$OutBase.raw.csv"
@@ -228,7 +229,7 @@ switch ($Mode) {
       [void]$sb.AppendLine('index,level')
       for ($i = 0; $i -lt $cap.Idx.Count; $i++) { [void]$sb.AppendLine("$($cap.Idx[$i]),$($cap.Lvl[$i])") }
       Set-Content -Path $rawPath -Value $sb.ToString() -Encoding ASCII
-      "brutos: $rawPath ($($cap.Idx.Count) transicoes)"
+      "raw: $rawPath ($($cap.Idx.Count) transitions)"
     }
 
     $ia = $cap.Idx.ToArray(); $la = $cap.Lvl.ToArray()
@@ -239,29 +240,29 @@ switch ($Mode) {
       $stats = ''
       $text = [AsInUart.InUart]::DecodeAll($ia, $la, $cap.Rate, [ref]$stats)
     }
-    "DECODIFICADO: $stats"
+    "DECODED: $stats"
     if ($OutBase -ne 'none' -and $text.Length -gt 0) {
       $txtPath = "$OutBase.decoded.txt"
       Set-Content -Path $txtPath -Value $text -Encoding UTF8
-      "texto: $txtPath ($($text.Length) chars)"
+      "text: $txtPath ($($text.Length) chars)"
     }
     if ($text.Length -gt 0) { $text }
   }
 
   'send' {
     $h = [AsInUart.InUart]::Open()
-    if ($h -eq [IntPtr]::Zero) { throw "FT_Open falhou" }
+    if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed" }
     [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
     $idx = New-Object 'System.Collections.Generic.List[int]'
     $lvl = New-Object 'System.Collections.Generic.List[byte]'
     $total = [long]0; $prev = -1
-    [AsInUart.InUart]::Sample($h, 400, $idx, $lvl, [ref]$total, [ref]$prev)   # baseline / esvazia FIFO
+    [AsInUart.InUart]::Sample($h, 400, $idx, $lvl, [ref]$total, [ref]$prev)   # baseline / drain FIFO
     foreach ($ch in $Text.ToCharArray()) {
       $frame = [AsInUart.InUart]::TxFrame($ch, 7, $IdleRaw)
       [AsInUart.InUart]::Tx($h, $frame)
       Start-Sleep -Milliseconds 2
     }
-    "enviado: '$($Text -replace "`r", '\r' -replace "`n", '\n')' ($($Text.Length) chars) - aguardando $WaitAfter s..."
+    "sent: '$($Text -replace "`r", '\r' -replace "`n", '\n')' ($($Text.Length) chars) - waiting $WaitAfter s..."
     [AsInUart.InUart]::Sample($h, [int]($WaitAfter * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
     [AsInUart.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
     [AsInUart.InUart]::Close($h) | Out-Null
@@ -270,13 +271,13 @@ switch ($Mode) {
     $kk = if ($K -gt 0) { $K } else { 6.90 }
     $stats = ''
     $text = [AsInUart.InUart]::DecodeFixed($ia, $la, $kk, $rate, [ref]$stats)
-    "RESPOSTA ($stats):"
-    if ($text.Length -gt 0) { $text } else { '(nenhum dado recebido)' }
+    "REPLY ($stats):"
+    if ($text.Length -gt 0) { $text } else { '(no data received)' }
   }
 
   'terminal' {
     $h = [AsInUart.InUart]::Open()
-    if ($h -eq [IntPtr]::Zero) { throw "FT_Open falhou (COM4 ocupada?)" }
+    if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed (COM4 busy?)" }
     [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
     $idx = New-Object 'System.Collections.Generic.List[int]'
     $lvl = New-Object 'System.Collections.Generic.List[byte]'
@@ -287,8 +288,8 @@ switch ($Mode) {
     $swAll = [System.Diagnostics.Stopwatch]::StartNew()
     $logSb = New-Object System.Text.StringBuilder
     $rate = 807516.0
-    "terminal invertido aberto (COM4, bit-bang 800 kbaud, k=$kk). Ctrl+C para sair."
-    "dicas: Enter envia CR | caracteres comuns sao enviados como digitação | nada e gravado na flash por este script."
+    "inverted terminal open (COM4, bit-bang 800 kbaud, k=$kk). Ctrl+C to exit."
+    "tips: Enter sends CR | common characters are sent as keystrokes | this script never writes to flash."
     try {
       while ($true) {
         [AsInUart.InUart]::Sample($h, 20, $idx, $lvl, [ref]$total, [ref]$prev)
@@ -324,7 +325,7 @@ switch ($Mode) {
       [AsInUart.InUart]::Close($h) | Out-Null
       [Console]::TreatControlCAsInput = $false
       ""
-      "sessao encerrada. $($logSb.Length) chars no log."
+      "session closed. $($logSb.Length) chars in log."
       if ($SessionLog -ne '') { Set-Content -Path $SessionLog -Value $logSb.ToString() -Encoding UTF8; "log: $SessionLog" }
     }
   }

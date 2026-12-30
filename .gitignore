@@ -18,3 +18,5 @@ __pycache__/
 
 # intentional serial-console evidence records (sanitized; see docs/serial-console/metodologia.md)
 !docs/serial-console/captures/*.out
+
+sim/mtdmock/libfakemtd.so

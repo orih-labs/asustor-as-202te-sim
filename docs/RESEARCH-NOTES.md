@@ -1,95 +1,94 @@
-# Notas de pesquisa externa e comparação
+# External research notes and comparison
 
-## rgsilva.com — Reverse engineering Asustor's NAS firmware
+## rgsilva.com — Reverse engineering ASUSTOR's NAS firmware
 
-Fontes analisadas:
-- Parte 1: https://rgsilva.com/blog/running-my-nas-os-on-a-vm-part-1/
-- Parte 2: https://rgsilva.com/blog/running-my-nas-os-on-a-vm-part-2/
+Sources analyzed:
+- Part 1: https://rgsilva.com/blog/running-my-nas-os-on-a-vm-part-1/
+- Part 2: https://rgsilva.com/blog/running-my-nas-os-on-a-vm-part-2/
 
-### Modelo/hardware do artigo
-- **AS3104T** (x86_64, ADM 3.5.4.RE11, kernel 4.14.x), **não** o AS-202TE.
-- Armazenamento de boot: um **pen drive USB interno A-DATA IUM01-512MFHL
-  (512 MB)** com GPT + partição EFI + **GRUB** (`grub.cfg` com `serial --unit=0
+### Model/hardware in the article
+- **AS3104T** (x86_64, ADM 3.5.4.RE11, kernel 4.14.x), **not** the AS-202TE.
+- Boot storage: an **internal ADATA IUM01-512MFHL USB stick (512 MB)** with
+  GPT + EFI partition + **GRUB** (`grub.cfg` with `serial --unit=0
   --speed=115200`, `linux (hd0,gpt2)/bzImage console=ttyS0,115200n8`,
-  `initrd`). Duas partições de ~244 MB com cópias do firmware.
-- Portanto o boot chain é **GRUB/EFI + USB DOM**, muito diferente do
-  AS-202TE (SPI NOR 16 MB + CEFDK/MFH). O que é reutilizável são as ideias de
-  RE (initramfs, libnasman, shared memory, patches para VM), não os offsets
-  de disco nem o bootloader.
+  `initrd`). Two ~244 MB partitions with firmware copies.
+- Therefore the boot chain is **GRUB/EFI + USB DOM**, very different from the
+  AS-202TE (16 MB SPI NOR + CEFDK/MFH). What is reusable are the RE ideas
+  (initramfs, libnasman, shared memory, VM patches), not the disk offsets or
+  bootloader.
 
-### O que confere com o nosso AS-202TE (ADM 3.5.9)
-- `.img` = header shell + tar com `bzImage`, `initramfs`, `builtin.tgz` e
-  sidecars `.cksum`/`.md5sum` (o artigo usou `dd`/`binwalk`; nós usamos
+### What matches our AS-202TE (ADM 3.5.9)
+- `.img` = shell header + tar with `bzImage`, `initramfs`, `builtin.tgz` and
+  `.cksum`/`.md5sum` sidecars (the article used `dd`/`binwalk`; we use
   `tail -n +21 | tar`).
-- **Shared memories** criadas por `Create_Nas_Summary` (em `nasmand`):
-  - `.nas.summary` = **0x3a18** (14872) bytes; `_T_NAS_PROP_` começa em
-    `base+0x0c`; `_T_NAS_STAT_` em `base+0xb8` (do `Dump_Nas_Summary`).
+- **Shared memories** created by `Create_Nas_Summary` (in `nasmand`):
+  - `.nas.summary` = **0x3a18** (14872) bytes; `_T_NAS_PROP_` starts at
+    `base+0x0c`; `_T_NAS_STAT_` at `base+0xb8` (from `Dump_Nas_Summary`).
   - `.nas.diskstat` = **0xee0** (3808) bytes.
   - `.nas.partstat` = **0xff0** (4080) bytes.
-  - `struct _T_NAS_PROP_ + 0x04` = contagem de portas SATA
-    (arquivo = `0x0c + 0x04 = 0x10`); isto bate com o nosso palpite
-    anterior de `shared+0x10` e com o modelo em `struct+0x78` (arquivo
-    `0x84`), confirmado por disassembly no ADM 3.5.9.
-- O artigo usou `LD_PRELOAD` para:
-  - bypassar `Is_System_Disk_Available` no `nasmand` (retornar 0) e assim
-    permitir que ele crie as shared memories no VM;
-  - patch de `Probe_Booting_Device` lendo `__patch-system-disk` da
-    cmdline;
-  - patch de `Probe_Nas_Pch`/lista de PCI IDs (`8086:0601`, etc.) e
-    `Probe_Nas_Attribute` para o hardware da VM.
-- Nosso AS-202TE (kernel 3.4.26, libnasman da 3.5.9) tem a mesma família de
-  APIs (`Lookup_Nas_Info`, `Create_Nas_Summary`, `Probe_Nas_Pch`,
+  - `struct _T_NAS_PROP_ + 0x04` = SATA port count
+    (file = `0x0c + 0x04 = 0x10`); this matches our earlier guess of
+    `shared+0x10`, and the model at `struct+0x78` (file `0x84`), confirmed by
+    disassembly in ADM 3.5.9.
+- The article used `LD_PRELOAD` to:
+  - bypass `Is_System_Disk_Available` in `nasmand` (return 0) so it creates
+    the shared memories in the VM;
+  - patch `Probe_Booting_Device` reading `__patch-system-disk` from cmdline;
+  - patch `Probe_Nas_Pch`/PCI ID list (`8086:0601`, etc.) and
+    `Probe_Nas_Attribute` for the VM hardware.
+- Our AS-202TE (kernel 3.4.26, libnasman from 3.5.9) has the same API family
+  (`Lookup_Nas_Info`, `Create_Nas_Summary`, `Probe_Nas_Pch`,
   `Probe_Booting_Device`, `Lookup_Nas_Property`, `Lookup_Nas_Disk_Info`).
 
-### Diferenças que importam para o nosso plano
-- AS-202TE não tem GRUB/EFI/USB DOM; o boot é CEFDK na SPI NOR + MFH, com
-  kernel/initramfs na flash e `builtin.tgz` no disco (`/volume0/usr/builtin`).
-- O artigo boota o próprio ADM (modificado) em QEMU x86_64; nosso objetivo
-  final é Alpine/i386 moderno via USB/kexec, mas a técnica de **L3** (bootar
-  kernel + initramfs em QEMU system) é aplicável: podemos usar QEMU i386 com
-  o `bzImage`/`initramfs` extraídos para validar o boot e capturar serial.
-- O artigo mostra que `Probe_Nas_Pch` exige IDs PCI específicos (Intel PCH
-  8086:0601) e que `libnasman` usa `/sys/block` para detectar SATA; em QEMU
-  isso falha sem mocks/patch. No nosso caso o CEFDK/SoC CE5315 também precisa
-  de drivers/mocks específicos (ver openHC).
-- O artigo confirma que `fwupdate`/`nasmand`/`stormand` são binários centrais
-  do ecossistema ADM; substituir/patchear daemons é uma opção de L3 para
-  obter shell/console no VM, análoga ao que o openHC faz com autoscript.
+### Differences that matter for our plan
+- AS-202TE has no GRUB/EFI/USB DOM; boot is CEFDK in SPI NOR + MFH, with
+  kernel/initramfs in flash and `builtin.tgz` on disk
+  (`/volume0/usr/builtin`).
+- The article boots ADM itself (modified) in QEMU x86_64; our final goal is a
+  modern i386 Alpine via USB/kexec, but the **L3** technique (booting kernel +
+  initramfs in QEMU system) applies: we can use QEMU i386 with the extracted
+  `bzImage`/`initramfs` to validate boot and capture serial.
+- The article shows `Probe_Nas_Pch` requires specific PCI IDs (Intel PCH
+  8086:0601) and `libnasman` uses `/sys/block` to detect SATA; in QEMU this
+  fails without mocks/patches. In our case CEFDK/CE5315 SoC also needs
+  specific drivers/mocks (see openHC).
+- The article confirms `fwupdate`/`nasmand`/`stormand` are central binaries of
+  the ADM ecosystem; replacing/patching daemons is an L3 option to get a
+  shell/console in the VM, analogous to what openHC does with autoscript.
 
-### Impacto no nosso simulador L2
-- Ajustamos `scripts/make_seed_shm.py` para gerar `.nas.summary` com
-  0x3a18 bytes (antes 0x400), `.nas.diskstat` 0xee0, `.nas.partstat` 0xff0,
-  e preencher `shared+0x10` (SATA count) = 2 e o modelo em `0x84`.
-- Isso não muda o `check_fw_valid` (já validado), mas deixa o mock mais
-  fiel para o fluxo de update (`Lookup_Nas_Property`/`Disk_Info`) e para
-  eventual VM L3.
+### Impact on our L2 simulator
+- We adjusted `scripts/make_seed_shm.py` to generate `.nas.summary` with
+  0x3a18 bytes (previously 0x400), `.nas.diskstat` 0xee0, `.nas.partstat`
+  0xff0, and fill `shared+0x10` (SATA count) = 2 and the model at `0x84`.
+- This does not change `check_fw_valid` (already validated), but makes the
+  mock more faithful for the update flow (`Lookup_Nas_Property`/`Disk_Info`)
+  and eventual L3 VM.
 
 ## rgsilva/asustor-tools
 
-Repositório: https://github.com/rgsilva/asustor-tools (clone analisado em
+Repository: https://github.com/rgsilva/asustor-tools (cloned at
 `/tmp/opencode/asustor-tools`, commit `b4b7d4e`).
 
-Conteúdo: apenas `fan-control.c`, `build.sh` e `README.md`. É uma ferramenta
-de controle de ventoinha (curva temperatura→PWM) para o AS3104T (ADM ≥4.0.0),
-não um simulador. Usa símbolos das libs proprietárias da ASUSTOR via
-`extern`:
+Contents: only `fan-control.c`, `build.sh` and `README.md`. It is a fan
+control tool (temperature->PWM curve) for the AS3104T (ADM >=4.0.0), not a
+simulator. It uses symbols from ASUSTOR proprietary libs via `extern`:
 - `Hal_Fan_Get_Raw_Value`, `Hal_Fan_Set_Raw_Value` (libnhal)
 - `Hal_Sensor_Get_Thermal_Status` (`_Z29Hal_Sensor_Get_Thermal_Status18HAL_EN_SENSOR_TYPERi`)
 - `Hal_Disk_Get_Temperature`, `Get_Disk_Device_Name`
   (`_Z20Get_Disk_Device_NameiiPc`)
 
-`build.sh` compila com `gcc` (no container Ubuntu 20.04 do autor) linkando
-contra **todas** as libs do NAS montadas em `/mnt/lib` (`libnhal.so`,
-`libnasman.so`, `libndal.so`, `libmfh` não está na lista, etc.). O README
-explica que o código é livre para uso com crédito.
+`build.sh` compiles with `gcc` (in the author's Ubuntu 20.04 container)
+linking against **all** NAS libs mounted at `/mnt/lib` (`libnhal.so`,
+`libnasman.so`, `libndal.so`, libmfh is not listed, etc.). The README says the
+code is free to use with credit.
 
-### Relevância para o AS-202TE
-- Confirma o padrão de ABI/exportação das libs ASUSTOR (`Hal_*`, `Ndal_*`,
-  `Lookup_Nas_*`) que já estamos mapeando no initramfs 3.5.9.
-- Sugere uma via prática para construir helpers/preloads **i386** (nosso
-  caso) mais tarde: usar um container/toolchain i386 com as libs do ADM
-  3.5.9 como sysroot (ou compilar estático com `-nostdlib`), permitindo
-  implementar o mock de MTD (`LD_PRELOAD`) e o controle de fan/LED no Alpine.
-- No AS-202TE o fan/LED do ADM 3.5.9 também envolve o driver USB `au6004t.ko`
-  e `fanctrl`/`ledctrl`; a API `libnhal` pode não ser idêntica à do AS3104T
-  (ADM 4.x). Validar em runtime antes de reutilizar.
+### Relevance to the AS-202TE
+- Confirms the ABI/export pattern of ASUSTOR libs (`Hal_*`, `Ndal_*`,
+  `Lookup_Nas_*`) that we are already mapping in the 3.5.9 initramfs.
+- Suggests a practical route to build **i386** helpers/preloads (our case)
+  later: use an i386 container/toolchain with the ADM 3.5.9 libs as sysroot
+  (or compile freestanding with `-nostdlib`), allowing the MTD mock
+  (`LD_PRELOAD`) and fan/LED control in Alpine.
+- On the AS-202TE, ADM 3.5.9 fan/LED handling also involves the USB driver
+  `au6004t.ko` and `fanctrl`/`ledctrl`; the `libnhal` API may differ from the
+  AS3104T (ADM 4.x). Validate at runtime before reusing.

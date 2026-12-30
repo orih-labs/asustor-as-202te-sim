@@ -1,114 +1,273 @@
 #!/usr/bin/env python3
-"""mfhtool.py - CEFDK Master Flash Header (MFH) verifier / re-signer.
+"""mfhtool.py - CEFDK Master Flash Header (MFH) parser / builder / signer.
 
-Format reverse engineered from libmfh.so (ADM 3.5.9.RWM1, i386):
+Format reverse engineered from libmfh.so (ADM 3.5.9.RWM1, i386) and confirmed
+against the real fwupdate update flow under the L2 sandbox:
 
-  - One MFH block = 0x1e0 bytes of data + 32-byte SHA-256 digest at 0x1e0
-    (sign_mfh_block_CE5300 calls sha256Verify(block, 0x1e0, digest)).
-  - The MFH region keeps FOUR redundant copies of that 0x200-byte block at
-    +0x000, +0x200, +0x400, +0x600 (chk_mfh_sig verifies each; writing
-    re-signs all four via set_mfh_MD5_signatures).
-  - MFH magic observed in convert_to_mfh: 0xDEADD00D.
-  - NO RSA anywhere: the only protection is SHA-256 over the block itself,
-    which means a modified block can be re-signed by us.
+  Four redundant 0x200-byte copies live at flash offset 0x80000
+  (+0x000, +0x200, +0x400, +0x600).  Each copy starts with a 0x14-byte header:
+
+    +0x00 u32  present marker (1)
+    +0x04 u32  reserved / 0
+    +0x08 u32  absolute flash address of the next copy (0x80200, 0x80400,
+               0x80600, 0); filled by set_mfh_next_header_block_pointers()
+    +0x0c u32  number of 32-byte entries stored in this copy
+    +0x10 u32  number of u32 boot-priority indices stored before the entries
+    +0x14      u32 boot_list[boot_count], then count * 32-byte entries
+
+  Entry (32 bytes):
+    +0x00 u32  type  (see TYPE_NAMES; 0xffffffff = trailing free slot)
+    +0x04 u32  id / instance (0 for the normal active item; 1+ for backups)
+    +0x08 u32  flags/active: 0x80000000 = active ("YES"), >=0 = inactive
+    +0x0c u32  flash offset
+    +0x10 u32  size in bytes
+    +0x14 12B  label (NUL padded/terminated; may be empty)
+
+  At +0x1e0..+0x200 of every copy: SHA-256 of the first 0x1e0 bytes
+  (sign_mfh_block_CE5300 / verify_mfh_signature_CE5300).  NO RSA: the signature
+  is a plain hash, so a modified copy can be re-signed by us.
+
+  Note: 0xDEADD00D is the *empty slot sentinel* used by libmfh's in-memory
+  parsed entry list (convert_from_mfh/init_flash_items_list), not the raw
+  header magic.  Raw first dword is 1 per copy.
 
 Usage:
-  mfhtool.py verify  <dump|blocks-file>        # verify 4 copies
-  mfhtool.py show    <dump|blocks-file>        # hexdump + strings of MFH area
-  mfhtool.py resign  <in> <out> <index>        # re-sign copy <index> (0..3)
-  mfhtool.py selftest                          # synthetic round-trip test
+  mfhtool.py verify  <dump|raw-mfh> [base_offset]   # parse + verify signatures
+  mfhtool.py show    <dump|raw-mfh> [base_offset]   # human-readable dump
+  mfhtool.py resign  <in> <out> [index|all] [base]  # recompute SHA-256 copy(ies)
+  mfhtool.py build   <out.mfh> [base_offset]        # build synthetic AS-202TE MFH
+  mfhtool.py selftest                               # round-trip test
 
-`<dump|blocks-file>` is either a full flash dump or a file holding the first
-0x800 bytes (the 4 MFH copies) extracted from offset MFH_BASE.
-This tool never touches hardware.
+This tool never touches hardware; <base_offset> defaults to 0 (the 0x80000
+flash offset is applied when injecting the 0x800-byte blob into a dump).
 """
 import hashlib
 import struct
 import sys
 
-BLOCK = 0x200
+COPY_SIZE = 0x200
+HDR_SIZE = 0x14
 SIG_OFF = 0x1E0
 SIG_LEN = 32
+ENTRY_SIZE = 0x20
+ENTRY_FMT = "<IIIII12s"
 COPIES = 4
-MFH_MAGIC = 0xDEADD00D
+RAW_SIZE = COPY_SIZE * COPIES
+MFH_FLASH_BASE = 0x80000
+ACTIVE_FLAG = 0x80000000
+EMPTY_TYPE = 0xFFFFFFFF
+
+TYPE_NAMES = {
+    0x00: "cefdk_s1",
+    0x01: "cefdk_s1h",
+    0x02: "cefdk_s2",
+    0x03: "cefdk_s2h",
+    0x04: "cefdk_params",
+    0x05: "plat_params",
+    0x06: "bootloader",
+    0x07: "kernel",
+    0x08: "splash",
+    0x09: "manifest",
+    0x0A: "sec_fw",
+    0x0B: "ramdisk",
+    0x0E: "bl_params",
+    0x10: "uc8051_fw",
+    0x15: "script",
+    0x16: "cefdk_s3",
+    0x17: "cefdk_s3h",
+    0xFFFFFFFF: "free",
+}
+
+# Reconstructed layout of the AS-202TE ADM 3.5.9.RWM1 flash (from serial boot
+# log offsets + real libmfh/fwupdate behavior).  Only entries confirmed by the
+# boot log / sandbox simulation are listed; the holes 0x80800..0xb15f0 and
+# 0x1315f0..0x170a04 contain other ASUSTOR entries not needed here.
+AS202TE_DEFAULT_ENTRIES = [
+    # type, id, flags, offset, size, label
+    (0x0E, 0, ACTIVE_FLAG, 0x000B15F0, 0x00080000, "bl_params"),
+    (0x15, 0, ACTIVE_FLAG, 0x00170A04, 0x000000AA, "script"),
+    (0x07, 0, ACTIVE_FLAG, 0x00170AAE, 0x0027C730, "kernel"),
+    (0x0B, 0, ACTIVE_FLAG, 0x003ED1DE, 0x00C12278, "ramdisk"),
+    (EMPTY_TYPE, 0, ACTIVE_FLAG, 0x01000000, 0, ""),
+]
 
 
 def sha256(data: bytes) -> bytes:
     return hashlib.sha256(data).digest()
 
 
-def verify_copy(block: bytes) -> dict:
-    """Verify one 0x200-byte MFH copy."""
-    if len(block) < BLOCK:
-        block = block + b"\xff" * (BLOCK - len(block))
-    body, sig = block[:SIG_OFF], block[SIG_OFF:BLOCK]
-    calc = sha256(body)
-    ok = (calc == sig)
-    magic = struct.unpack("<I", body[0:4])[0] if len(body) >= 4 else None
+def parse_entries(block: bytes, copy_index: int):
+    if len(block) < COPY_SIZE:
+        raise ValueError("short MFH copy")
+    h0, h1, nxt, count, boot_count = struct.unpack_from("<5I", block, 0)
+    if h0 != 1:
+        return {
+            "present": False,
+            "raw_h0": h0,
+            "entries": [],
+        }
+    if count > 50 or boot_count > 50:
+        return {
+            "present": True,
+            "raw_h0": h0,
+            "error": f"implausible count={count} boot_count={boot_count}",
+            "entries": [],
+        }
+    boot_list = list(struct.unpack_from(f"<{boot_count}I", block, HDR_SIZE)) if boot_count else []
+    pos = HDR_SIZE + boot_count * 4
+    entries = []
+    for i in range(count):
+        if pos + ENTRY_SIZE > SIG_OFF:
+            return {
+                "present": True, "raw_h0": h0, "error": "entries overlap signature",
+                "entries": entries,
+            }
+        ty, ident, flags, off, size, label = struct.unpack_from(ENTRY_FMT, block, pos)
+        entries.append({
+            "type": ty,
+            "type_name": TYPE_NAMES.get(ty, f"type_{ty:02x}"),
+            "id": ident,
+            "flags": flags,
+            "active": bool(flags & ACTIVE_FLAG),
+            "offset": off,
+            "size": size,
+            "label": label.split(b"\0", 1)[0].decode("ascii", "replace"),
+        })
+        pos += ENTRY_SIZE
+    stored = block[SIG_OFF:SIG_OFF + SIG_LEN]
     return {
-        "signature_ok": ok,
-        "magic": f"0x{magic:08X}" if magic is not None else "?",
-        "magic_ok": magic == MFH_MAGIC,
-        "sig_stored": sig.hex(),
-        "sig_calc": calc.hex(),
-        "non_ff_bytes": sum(1 for b in body if b != 0xFF),
+        "present": True,
+        "raw_h0": h0,
+        "reserved": h1,
+        "next": nxt,
+        "count": count,
+        "boot_count": boot_count,
+        "boot_list": boot_list,
+        "entries": entries,
+        "signature_ok": sha256(block[:SIG_OFF]) == stored,
+        "sig_stored": stored.hex(),
+        "sig_calc": sha256(block[:SIG_OFF]).hex(),
     }
 
 
-def verify_all(data: bytes, base: int = 0) -> dict:
+def verify_all(data: bytes, base: int = 0):
     out = {}
     for i in range(COPIES):
-        blk = data[base + i * BLOCK: base + (i + 1) * BLOCK]
-        out[f"copy{i}@+0x{i*BLOCK:03X}"] = verify_copy(blk)
+        blk = data[base + i * COPY_SIZE: base + (i + 1) * COPY_SIZE]
+        blk = blk.ljust(COPY_SIZE, b"\xff")
+        out[f"copy{i}@+0x{i * COPY_SIZE:03X}"] = parse_entries(blk, i)
     return out
 
 
-def resign(data: bytes, index: int, base: int = 0) -> bytes:
-    """Recompute SHA-256 for copy `index` and rewrite its digest field."""
-    off = base + index * BLOCK
-    blk = bytearray(data[off:off + BLOCK])
-    if len(blk) < BLOCK:
-        raise SystemExit(f"copy {index} truncated")
-    blk[SIG_OFF:BLOCK] = sha256(bytes(blk[:SIG_OFF]))
-    out = bytearray(data)
-    out[off:off + BLOCK] = blk
+def _pack_copy(entries, next_addr: int, boot_list=(), base: int = MFH_FLASH_BASE) -> bytes:
+    """Build one signed 0x200-byte MFH copy."""
+    cnt = len(entries)
+    if cnt > 14:
+        raise ValueError("too many entries for one MFH copy")
+    body = bytearray(SIG_OFF)
+    struct.pack_into("<5I", body, 0, 1, 0, next_addr, cnt, len(boot_list))
+    pos = HDR_SIZE
+    for idx in boot_list:
+        struct.pack_into("<I", body, pos, idx)
+        pos += 4
+    for ty, ident, flags, off, size, label in entries:
+        if isinstance(label, str):
+            label = label.encode("ascii", "replace")
+        label = label[:12].ljust(12, b"\0")
+        struct.pack_into(ENTRY_FMT, body, pos, ty, ident, flags, off, size, label)
+        pos += ENTRY_SIZE
+    return bytes(body) + sha256(bytes(body))
+
+
+def build_raw(entries=None, flash_base: int = MFH_FLASH_BASE) -> bytes:
+    """Build a complete 0x800-byte signed MFH blob (4 copies)."""
+    if entries is None:
+        entries = AS202TE_DEFAULT_ENTRIES
+    # convert_to_mfh stores the trailing 0xffffffff free marker first, then
+    # the real entries; keep that ordering for realism.
+    ordered = [e for e in entries if e[0] == EMPTY_TYPE] + \
+              [e for e in entries if e[0] != EMPTY_TYPE]
+    if len(ordered) > 14:
+        raise ValueError("too many entries for the first MFH copy")
+    out = bytearray(RAW_SIZE)
+    for c in range(COPIES):
+        if c == 0:
+            ents = ordered
+        else:
+            ents = []
+        next_addr = flash_base + (c + 1) * COPY_SIZE if c < COPIES - 1 else 0
+        blk = _pack_copy(ents, next_addr, [], base=flash_base)
+        out[c * COPY_SIZE:(c + 1) * COPY_SIZE] = blk
     return bytes(out)
 
 
+def resign(data: bytes, index, base: int = 0) -> bytes:
+    """Recompute SHA-256 for copy `index` (or 'all'/None for every copy)."""
+    out = bytearray(data)
+    if index in (None, "all"):
+        idxs = range(COPIES)
+    else:
+        idxs = [int(index)]
+    for i in idxs:
+        off = base + i * COPY_SIZE
+        blk = bytearray(out[off:off + COPY_SIZE].ljust(COPY_SIZE, b"\0"))
+        blk[SIG_OFF:SIG_OFF + SIG_LEN] = sha256(bytes(blk[:SIG_OFF]))
+        out[off:off + COPY_SIZE] = blk
+    return bytes(out)
+
+
+def format_summary(res) -> str:
+    lines = []
+    for key, info in res.items():
+        if not info.get("present"):
+            lines.append(f"{key}: NOT PRESENT (h0=0x{info.get('raw_h0', 0):08x})")
+            continue
+        if "error" in info:
+            lines.append(f"{key}: ERROR {info['error']}")
+            continue
+        sig = "OK" if info.get("signature_ok") else "BAD"
+        lines.append(
+            f"{key}: next=0x{info['next']:08x} entries={info['count']} "
+            f"boot_list={info['boot_count']} sig={sig}"
+        )
+        if info.get("boot_list"):
+            lines.append(f"  boot_list: {info['boot_list']}")
+        for e in info["entries"]:
+            lines.append(
+                f"  type=0x{e['type']:08x} ({e['type_name']:<11s}) id={e['id']} "
+                f"active={'yes' if e['active'] else 'no '} "
+                f"off=0x{e['offset']:08x} size=0x{e['size']:08x} "
+                f"label={e['label']!r}"
+            )
+    return "\n".join(lines)
+
+
 def selftest() -> bool:
-    """Synthetic round-trip: build 4 valid copies, corrupt one, verify."""
-    body = bytearray(BLOCK - SIG_LEN)
-    struct.pack_into("<I", body, 0, MFH_MAGIC)
-    for i in range(1, 0x40):
-        body[i * 4] = (i * 7) & 0xFF  # fake entries
-    data = bytearray(b"\xff" * (BLOCK * COPIES))
-    for i in range(COPIES):
-        blk = bytes(body) + sha256(bytes(body))
-        data[i * BLOCK:(i + 1) * BLOCK] = blk
-    res = verify_all(bytes(data))
-    ok = all(v["signature_ok"] and v["magic_ok"] for v in res.values())
-    if not ok:
-        print("selftest FAILED at verify stage", res)
-        return False
-    # corrupt copy 1 body, re-sign it, verify again
-    data[1 * BLOCK + 8] ^= 0xFF
-    data = bytearray(resign(bytes(data), 1))
-    res2 = verify_all(bytes(data))
-    ok2 = all(v["signature_ok"] for v in res2.values())
-    print("selftest:", "PASS" if (ok and ok2) else "FAIL")
-    return bool(ok and ok2)
+    raw = build_raw()
+    res = verify_all(raw)
+    ok = all(r.get("present") and r.get("signature_ok") for r in res.values())
+    # entry parsing sanity
+    ents = res["copy0@+0x000"]["entries"]
+    ok = ok and len(ents) == 5
+    ok = ok and any(e["type"] == 0x07 and e["offset"] == 0x170AAE for e in ents)
+    # corrupt copy 1, ensure verify catches it, re-sign and ensure it passes
+    bad = bytearray(raw)
+    bad[COPY_SIZE + 0x20] ^= 0xFF
+    ok_bad = verify_all(bytes(bad))["copy1@+0x200"]["signature_ok"]
+    fixed = resign(bytes(bad), 1)
+    ok_fix = verify_all(fixed)["copy1@+0x200"]["signature_ok"]
+    ok = ok and (not ok_bad) and ok_fix
+    print("selftest:", "PASS" if ok else "FAIL")
+    return bool(ok)
 
 
-def show(data: bytes, base: int = 0) -> None:
-    for i in range(COPIES):
-        off = base + i * BLOCK
-        blk = data[off:off + BLOCK]
-        print(f"--- copy{i} @ +0x{off:06X}")
-        for row in range(0, BLOCK, 16):
-            chunk = blk[row:row + 16]
-            hexs = " ".join(f"{b:02X}" for b in chunk)
-            text = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
-            print(f"  {row:03X}  {hexs:<47}  {text}")
+def _load(args, pos):
+    with open(args[pos], "rb") as f:
+        data = f.read()
+    base = 0
+    if len(args) > pos + 1:
+        base = int(args[pos + 1], 0)
+    return data, base
 
 
 def main() -> None:
@@ -118,24 +277,47 @@ def main() -> None:
     cmd = sys.argv[1]
     if cmd == "selftest":
         sys.exit(0 if selftest() else 1)
-    if cmd == "verify" and len(sys.argv) == 3:
-        with open(sys.argv[2], "rb") as f:
-            data = f.read()
-        import pprint
-        pprint.pprint(verify_all(data))
-        sys.exit(0 if all(v["signature_ok"] for v in verify_all(data).values()) else 1)
-    if cmd == "show" and len(sys.argv) == 3:
-        with open(sys.argv[2], "rb") as f:
-            data = f.read()
-        show(data)
+    if cmd == "verify" and len(sys.argv) >= 3:
+        try:
+            data, base = _load(sys.argv, 2)
+        except Exception as e:  # noqa: BLE001
+            print(f"error: {e}", file=sys.stderr)
+            sys.exit(2)
+        res = verify_all(data, base)
+        print(format_summary(res))
+        good = all(r.get("present") and r.get("signature_ok") for r in res.values())
+        sys.exit(0 if good else 1)
+    if cmd == "show" and len(sys.argv) >= 3:
+        data, base = _load(sys.argv, 2)
+        for i in range(COPIES):
+            off = base + i * COPY_SIZE
+            blk = data[off:off + COPY_SIZE].ljust(COPY_SIZE, b"\xff")
+            print(f"--- copy{i} @ 0x{off:06X} ---")
+            print(format_summary({f"copy{i}": parse_entries(blk, i)}))
+            for row in range(0, COPY_SIZE, 16):
+                chunk = blk[row:row + 16]
+                hexs = " ".join(f"{b:02X}" for b in chunk)
+                txt = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
+                print(f"  {row:03X}  {hexs:<47}  {txt}")
         sys.exit(0)
-    if cmd == "resign" and len(sys.argv) == 5:
-        with open(sys.argv[2], "rb") as f:
+    if cmd == "resign" and len(sys.argv) >= 5:
+        inp, outp = sys.argv[2], sys.argv[3]
+        idx = sys.argv[4]
+        base = int(sys.argv[5], 0) if len(sys.argv) > 5 else 0
+        with open(inp, "rb") as f:
             data = f.read()
-        out = resign(data, int(sys.argv[4]))
-        with open(sys.argv[3], "wb") as f:
+        out = resign(data, idx, base)
+        with open(outp, "wb") as f:
             f.write(out)
-        print(f"written {sys.argv[3]} ({len(out)} bytes)")
+        print(f"written {outp} ({len(out)} bytes), copies={idx}, base=0x{base:x}")
+        sys.exit(0)
+    if cmd == "build" and len(sys.argv) >= 3:
+        outp = sys.argv[2]
+        flash_base = int(sys.argv[3], 0) if len(sys.argv) > 3 else MFH_FLASH_BASE
+        raw = build_raw(flash_base=flash_base)
+        with open(outp, "wb") as f:
+            f.write(raw)
+        print(f"written {outp} ({len(raw)} bytes), {len(AS202TE_DEFAULT_ENTRIES)} entries, signatures OK")
         sys.exit(0)
     print(__doc__)
     sys.exit(2)

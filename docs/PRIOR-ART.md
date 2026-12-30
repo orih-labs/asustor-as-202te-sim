@@ -1,146 +1,152 @@
-# Trabalhos anteriores de RE em NAS ASUSTOR (revisão de literatura)
+# Prior ASUSTOR NAS reverse-engineering work (literature review)
 
-Pesquisa feita em 2026-12-29 (GitHub search + web search). Foco: o que existe
-para ASUSTOR em geral e o que é diretamente aplicável ao **AS-202TE**
-(CE5315/Evansport, SPI NOR 16 MB, CEFDK/MFH, ADM 3.5.9 i386).
+Survey done on 2026-12-29 (GitHub search + web search). Focus: what exists
+for ASUSTOR in general and what is directly applicable to the **AS-202TE**
+(CE5315/Evansport, 16 MB SPI NOR, CEFDK/MFH, ADM 3.5.9 i386).
 
-## 1. Mesma família (AS-202T / AS-204TE / CE5300) — mais relevantes
+## 1. Same family (AS-202T / AS-204TE / CE5300) — most relevant
 
 ### mologie — "Reviving an ASUSTOR NAS" (AS-202T, 2018)
 https://mologie.github.io/blog/hardware/2018/03/01/reviving-an-asustor-nas.html
-- Mesmo modelo base AS-202T/AS-202TE (i686, flash interna com mini-OS,
-  rootfs completo no disco).
-- `.img` = header de 21 linhas (`tail -n+21`), tar com `initramfs`.
-- Mini-OS tem SSH (root/admin), `fwupdate`, `libnasman.so`, `libmfh.so`.
-- `fwupdate`/`libnasman` = lógica de atualização; `libmfh` escreve a flash
-  interna; **sem método de recuperação documentado** se a flash corromper.
-- É a base do nosso entendimento e a fonte do alerta de risco de brick.
+- Same base model AS-202T/AS-202TE (i686, internal flash with mini-OS, full
+  rootfs on disk).
+- `.img` = 21-line header (`tail -n+21`), tar with `initramfs`.
+- Mini-OS has SSH (root/admin), `fwupdate`, `libnasman.so`, `libmfh.so`.
+- `fwupdate`/`libnasman` = update logic; `libmfh` writes the internal flash;
+  **no documented recovery method** if the flash is corrupted.
+- Base of our understanding and source of the brick-risk warning.
 
-### liwei/asustor-kbl — kexec bootloader para AS-204TE
+### liwei/asustor-kbl — kexec bootloader for AS-204TE
 https://github.com/liwei/asustor-kbl
-- Kernel 3.4.26 + busybox initramfs mínimo que procura `/boot/bzImage` e
-  `/boot/cmdline` em `/dev/sda1`/`/dev/sdb1` e faz `kexec`.
-- Carregado via console **CEFDK**:
+- Kernel 3.4.26 + minimal BusyBox initramfs that looks for `/boot/bzImage`
+  and `/boot/cmdline` on `/dev/sda1`/`/dev/sdb1` and runs `kexec`.
+- Loaded via the **CEFDK** console:
   `mfh list`, `ymodem 0x200000`, `bootkernel -b 0x200000 "console=tty0 console=ttyS0,115200"`.
-- **É o caminho direto para o bootstrap kexec do Alpine no USB** (mesmo SoC
-  CE5310/CE5315, mesma flash 16 MB, mesma família AS-2xx).
-- Contém patch ASUSTOR no driver `e1000` e config `kbl_defconfig` (USB 2.0,
+- **This is the direct path for the kexec USB bootstrap for Alpine** (same
+  CE5310/CE5315 SoC, same 16 MB flash, same AS-2xx family).
+- Contains ASUSTOR patches in the `e1000` driver and `kbl_defconfig` (USB 2.0,
   kexec, ext4, bzImage).
 
-### liwei/asustor-linux-3.4.26 — kernel ASUSTOR do AS-204TE
+### liwei/asustor-linux-3.4.26 — ASUSTOR AS-204TE kernel
 https://github.com/liwei/asustor-linux-3.4.26
-- Cópia do kernel 3.4.26 da ASUSTOR com patches/plataforma do AS-204TE
-  (mesmo kernel do AS-202TE): base para portar drivers para um kernel
-  moderno (e1000/PHY, GPIO CE5300, SATA etc).
-- O `asustor-kbl` foi derivado dele.
+- Copy of ASUSTOR's 3.4.26 kernel with AS-204TE platform patches/boards (same
+  kernel as AS-202TE): base for porting drivers to a modern kernel
+  (e1000/PHY, CE5300 GPIO, SATA, etc.).
+- `asustor-kbl` was derived from it.
 
-### liwei/asustor-xpenology — kernel Synology 3.10.35 para AS-204TE
+### liwei/asustor-xpenology — Synology 3.10.35 kernel for AS-204TE
 https://github.com/liwei/asustor-xpenology
-- Kernel 3.10.35 (base Synology) adaptado ao AS-204TE.
-- Inclui `drivers/spi/ce5xx_spi_flash.c` /
-  `drivers/spi/ce5xx_spi_slv.{c,h}`: driver GPL da Intel para o controlador
-  **SPI flash do CE5300/CE2600**.
-- Relevância: é uma fonte pronta para expor/ler/gravar a SPI NOR via MTD em
-  kernel Linux; útil para dump/recovery e para o L3 (emular flash), embora o
-  kernel 3.10 também seja antigo.
-- `SynoBuildConf` mostra build cross-compilado (x86 32-bit `cedarview` etc.).
+- 3.10.35 kernel (Synology base) adapted to AS-204TE.
+- Includes `drivers/spi/ce5xx_spi_flash.c` /
+  `drivers/spi/ce5xx_spi_slv.{c,h}`: Intel GPL driver for the **CE5300/CE2600
+  SPI flash controller**.
+- Relevance: ready source to expose/read/write SPI NOR via MTD in Linux;
+  useful for dump/recovery and L3 (flash emulation), although 3.10 is also old.
+- `SynoBuildConf` shows a cross-compiled build (x86 32-bit `cedarview` etc.).
 
-## 2. Mesmo SoC CE5310/CE5335, outra placa (Control4) — openHC
+## 2. Same CE5310/CE5335 SoC, another board (Control4) — openHC
 
-### openHC — CE5310/CE5335 com Linux 7.3.3 (2026)
+### openHC — CE5310/CE5335 on Linux 7.3.3 (2026)
 https://telaak.dev/openHC/ (repo: https://github.com/The1TrueJoe/openHC)
-- Documenta CEFDK, MFH (offset 0x80000, itens `kernel`/`ramdisk`/`script`,
-  SHA-256), SPI NOR 16 MB S25FL127S, janela de cópia do `bootlinux`
-  (~7,4 MB), `pci=realloc,nocrs`, console `ttyS0` 115200 e quirks do
-  CE5300 (UART 8×, GPIO `gpio-intelce`, I²C PXA, PWM/fan `pwm-ce5300`,
-  SPI NOR `spi-ea-ce5xx`, e1000, SGX545).
-- **Mesmo SoC**, mas board Control4 (sem SATA/AS-202TE). Prova que um kernel
-  moderno roda no Evansport; drivers/patches são adaptáveis, mas precisamos
-  do board support ASUSTOR (DT/ACPI, SATA, PHY RTL8211E, LEDs/fan AU6004T).
+- Documents CEFDK, MFH (offset 0x80000, `kernel`/`ramdisk`/`script` items,
+  SHA-256), 16 MB S25FL127S SPI NOR, `bootlinux` copy window (~7.4 MB),
+  `pci=realloc,nocrs`, `ttyS0` 115200 console and CE5300 quirks (8x UART,
+  `gpio-intelce`, PXA I2C, `pwm-ce5300` fan/PWM, `spi-ea-ce5xx` SPI NOR,
+  e1000, SGX545).
+- **Same SoC**, but a Control4 board (no SATA/AS-202TE). Proves a modern
+  kernel runs on Evansport; drivers/patches are adaptable, but ASUSTOR board
+  support is still needed (DT/ACPI, SATA, RTL8211E PHY, AU6004T LEDs/fan).
 
-## 3. Família AS-6xx / AS31xx (UEFI/GRUB, x86_64) — abordagem diferente
+## 3. AS-6xx / AS31xx family (UEFI/GRUB, x86_64) — different approach
 
 ### mafredri/asustor_as-6xxt + asustor-platform-driver + lcm
 https://github.com/mafredri/asustor_as-6xxt
 https://github.com/mafredri/asustor-platform-driver
 https://github.com/mafredri/lcm
-- AS-604T → Debian: o firmware tem EFI + `asloader.efi` (GRUB) na flash
-  interna; desabilitar renomeando `asloader.efi` e bootar Debian por USB
+- AS-604T -> Debian: firmware has EFI + `asloader.efi` (GRUB) in internal
+  flash; disable it by renaming `asloader.efi` and boot Debian from USB
   (`/boot/asloader.efi` + GRUB, `console=tty0 console=ttyS0,115200n8`).
-- `asustor-platform-driver`: módulo de kernel para LEDs/botões/fan (IT87/GPIO)
-  em AS-6xx, AS61xx, AS62xx, AS66xx, AS67xx, AS54xx, FS67xx (NÃO cobre
+- `asustor-platform-driver`: kernel module for LEDs/buttons/fan (IT87/GPIO)
+  on AS-6xx, AS61xx, AS62xx, AS66xx, AS67xx, AS54xx, FS67xx (does NOT cover
   AS-20xx/30xx).
-- `lcm`: protocolo serial do LCD/botões via `/dev/ttyS1` (lcmd); reimplementação
-  em Go para Debian/TrueNAS.
-- **Não se aplica ao boot do AS-202TE** (que não tem EFI/GRUB, e sim
-  CEFDK/MFH), mas serve de referência para substituir `emboardmand`/fan/LEDs
-  em usuário e para entender `lcmd`/`ttyS1`.
+- `lcm`: serial LCD/button protocol via `/dev/ttyS1` (lcmd); Go
+  reimplementation for Debian/TrueNAS.
+- **Does not apply to AS-202TE boot** (no EFI/GRUB, uses CEFDK/MFH), but is a
+  reference for replacing `emboardmand`/fan/LEDs in userspace and for
+  understanding `lcmd`/`ttyS1`.
 
-### rgsilva.com — RE do firmware ASUSTOR (AS3104T, ADM 3.5.4) partes 1 e 2
+### rgsilva.com — ASUSTOR firmware RE (AS3104T, ADM 3.5.4) parts 1 and 2
 https://rgsilva.com/blog/running-my-nas-os-on-a-vm-part-1/
 https://rgsilva.com/blog/running-my-nas-os-on-a-vm-part-2/
 https://github.com/rgsilva/asustor-tools
-- Boota ADM em QEMU x86_64; o AS3104T usa **USB DOM ADATA 512 MB com GPT +
-  EFI + GRUB**; `.img` extraído por `dd`/`binwalk`; initramfs patchado com
-  dummies (`nasmand`/`stormand`) e depois `LD_PRELOAD` (`Is_System_Disk_Available`,
-  `Probe_Booting_Device`, `Probe_Nas_Pch`, `Probe_Nas_Attribute`).
-- Documenta shared memories: `.nas.summary` 0x3a18, `.nas.diskstat` 0xee0,
-  `.nas.partstat` 0xff0; `_T_NAS_PROP_` em +0x0c, SATA count em struct+4
-  (arquivo +0x10), modelo em +0x84; `Create_Nas_Summary` mora no `nasmand`.
-- `asustor-tools` só tem `fan-control.c` + `build.sh` (controle de fan via
-  `libnhal`; compila linkando contra todas as `.so` do NAS).
-- **Não publicou instalação de firmware custom no hardware real**; parte 2
-  termina com o instalador falhando no ambiente patchado.
+- Boots ADM in QEMU x86_64; AS3104T uses an **ADATA 512 MB USB DOM with GPT +
+  EFI + GRUB**; `.img` extracted by `dd`/`binwalk`; initramfs patched with
+  dummies (`nasmand`/`stormand`) and later `LD_PRELOAD`
+  (`Is_System_Disk_Available`, `Probe_Booting_Device`, `Probe_Nas_Pch`,
+  `Probe_Nas_Attribute`).
+- Documents shared memories: `.nas.summary` 0x3a18, `.nas.diskstat` 0xee0,
+  `.nas.partstat` 0xff0; `_T_NAS_PROP_` at +0x0c, SATA count at struct+4
+  (file +0x10), model at +0x84; `Create_Nas_Summary` lives in `nasmand`.
+- `asustor-tools` only has `fan-control.c` + `build.sh` (fan control via
+  `libnhal`; links against all NAS `.so` files).
+- **Did not publish custom firmware installation on real hardware**; part 2
+  ends with the installer failing in the patched environment.
 
-### ruza.eu — AS3102T → Debian 13 (2026)
+### ruza.eu — AS3102T -> Debian 13 (2026)
 https://ruza.eu/articles/asustor-as3102t-debian.html
-- AS3102T (Braswell, Insyde UEFI, USB DOM ADATA 512 MB, IT8728F, serial
-  ttyS0 115200). Guia detalhado de migração para Debian: BIOS/UEFI, live USB,
-  fan via `it87`, LEDs via GPIO/IT87, `emboardmand` substituído por scripts,
-  RAID/mdadm, ajustes de console serial.
-- **Não se aplica ao boot do AS-202TE** (UEFI vs CEFDK), mas é a melhor
-  referência de pós-instalação (fan/LEDs/serial) para ASUSTOR.
+- AS3102T (Braswell, Insyde UEFI, ADATA 512 MB USB DOM, IT8728F, serial ttyS0
+  115200). Detailed migration guide to Debian: BIOS/UEFI, live USB, fan via
+  `it87`, LEDs via GPIO/IT87, `emboardmand` replaced by scripts, RAID/mdadm,
+  serial console tweaks.
+- **Does not apply to AS-202TE boot** (UEFI vs CEFDK), but is the best
+  post-install reference (fan/LEDs/serial) for ASUSTOR.
 
-### Outros (novos modelos, EFI)
+### Others (new EFI models)
 - Reddit r/asustor "Quick guide on how to install a Alternative OS on
-  Asustor NAS" e séries "Installing Alternate OSs on ASUSTOR NAS"
-  (TrueNAS/UnRAID em Flashstor/Lockerstor Gen2/AS54xx): todos usam
-  UEFI/GRUB/asloader.efi dos modelos novos, não o CEFDK do AS-202TE.
-- CVE-2026-6643/6644 (ADM 5.1.x, RCE web) e repos de exploit: contexto de
-  segurança, não de boot/instalação.
+  Asustor NAS" and "Installing Alternate OSs on ASUSTOR NAS" series
+  (TrueNAS/UnRAID on Flashstor/Lockerstor Gen2/AS54xx): all use
+  UEFI/GRUB/asloader.efi on newer models, not the AS-202TE CEFDK.
+- CVE-2026-6643/6644 (ADM 5.1.x, web RCE) and exploit repos: security context,
+  not boot/install.
 
-## Lacuna que este projeto cobre
-Nenhum trabalho encontrado descreve **instalar/usar Linux moderno no
-AS-202TE (CE5315, SPI NOR/CEFDK)**. O que existe:
-- RE do mesmo modelo/família: mologie (AS-202T), liwei (AS-204TE: kbl,
-  kernel 3.4.26, xpenology com driver SPI CE5300);
-- SoC CE5300 moderno: openHC (Linux 7.3.3, CEFDK/MFH/SPI);
-- modelos x86_64 com UEFI/GRUB: mafredri, rgsilva, ruza.eu (não aplicáveis
-  ao boot do AS-202TE, mas úteis para fan/LED/serial e técnicas de VM/LD_PRELOAD).
+## Gap covered by this project
 
-Próximos usos práticos dessas fontes:
-1. Adaptar o `asustor-kbl` + `liwei/asustor-linux-3.4.26` para gerar o
-   bootstrap i386 (CEFDK YMODEM → kexec) para o Alpine no USB.
-2. Portar `drivers/spi/ce5xx_spi_flash.c` (xpenology) e os patches do openHC
-   para um kernel moderno, obtendo acesso MTD à SPI NOR no Linux.
-3. Usar `LD_PRELOAD`/mocks estilo rgsilva para o L2/L3 (já aplicado em parte
-   no nosso simulador; próximo: mock de MTD para validar escrita MFH).
+No work found describes **installing/using modern Linux on the AS-202TE
+(CE5315, SPI NOR/CEFDK)**. Existing work:
+- RE of the same model/family: mologie (AS-202T), liwei (AS-204TE: kbl,
+  3.4.26 kernel, xpenology with CE5300 SPI driver);
+- modern CE5300 SoC: openHC (Linux 7.3.3, CEFDK/MFH/SPI);
+- x86_64 UEFI/GRUB models: mafredri, rgsilva, ruza.eu (not applicable to
+  AS-202TE boot, but useful for fan/LED/serial and VM/LD_PRELOAD techniques).
 
-## Pinagem do UART / serial nos guias ASUSTOR (nota)
+Next practical uses of those sources:
+1. Adapt `asustor-kbl` + `liwei/asustor-linux-3.4.26` to generate the i386
+   bootstrap (CEFDK YMODEM -> kexec) for Alpine on USB.
+2. Port `drivers/spi/ce5xx_spi_flash.c` (xpenology) and openHC patches to a
+   modern kernel to get MTD access to SPI NOR in Linux.
+3. Use LD_PRELOAD/mocks in the style of rgsilva for L2/L3 (already partially
+   applied in our simulator; MTD mock completed and used by `l2update.py`).
 
-Nenhum guia publica a pinagem do header UART do **AS-202TE**. O que existe:
-- `mafredri/asustor_as-6xxt` issue #3 (https://github.com/mafredri/asustor_as-6xxt/issues/3):
-  headers sem rótulo claro; no AS-604T o `J6` teria pinout `TX, GND, RX, VCC`
-  (o próprio autor diz que pode ter trocado TX/RX); AS6204T seria J2/J3 (incerto);
-  AS1002T tem UART TTL 3,3 V; o adaptador original da ASUSTOR usa MAX3232/TRS3232
-  (conversão RS-232), mas os pinos da placa são **TTL 3,3 V** (medido 3,3 V por
-  outro usuário). Alguém relata ter **queimado a porta serial de um AS1002T**
-  usando adaptador USB-TTL com pinout/tensão errada.
-- `ruza.eu` (AS3102T): só informa `ttyS0` 115200 8N1, sem pinout do header.
-- `rgsilva.com`: não documenta pinout.
-- Reddit (modelos AMD novos, ex. FS6806X): header 4 pinos
-  `RX, GND, TX, VCC`, 3,3 V — não vale para o AS-202TE.
-- Conclusão: para o AS-202TE (J1 2x4, 1 GND conhecido) o mapeamento
-  TX/RX/GND precisa ser feito por medição + captura somente-leitura, com
-  adaptador em 3,3 V e sem conectar VCC; o histórico de queima recomenda
-  resistor em série e nunca ligar o TX do adaptador antes de achar o TX da placa.
+## UART / serial pinout in ASUSTOR guides (note)
+
+No guide publishes the UART header pinout for the **AS-202TE**. What exists:
+- `mafredri/asustor_as-6xxt` issue #3:
+  unlabelled headers; AS-604T `J6` reportedly `TX, GND, RX, VCC` (author
+  himself says TX/RX could be swapped); AS6204T J2/J3 (uncertain); AS1002T has
+  3.3 V TTL UART; ASUSTOR's official adapter uses MAX3232/TRS3232 (RS-232
+  conversion) but board pins are **3.3 V TTL** (3.3 V measured by another
+  user). Someone reports having **fried the serial port of an AS1002T** using
+  a USB-TTL adapter with wrong pinout/voltage.
+- `ruza.eu` (AS3102T): only states `ttyS0` 115200 8N1, no header pinout.
+- `rgsilva.com`: does not document pinout.
+- Reddit (newer AMD models, e.g. FS6806X): 4-pin header `RX, GND, TX, VCC`,
+  3.3 V — not valid for AS-202TE.
+- Conclusion for AS-202TE (J1 2x4, 1 known GND): TX/RX/GND mapping had to be
+  found by measurement + read-only capture with a 3.3 V adapter and no VCC;
+  the burn history recommends a series resistor and never connecting the
+  adapter TX before finding the board TX.
+
+Update 2026-12-30: the serial console was decoded using the FT232R bit-bang
+method with inverted polarity (see `docs/serial-console/`). J1 itself may not
+be the console header; the exact header/pin numbering used still needs to be
+documented from the user's wiring.

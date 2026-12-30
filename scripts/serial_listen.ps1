@@ -29,7 +29,7 @@ if ($LogFile -ne "") {
 
 try {
     $sp.Open()
-    Write-Host "Ouvindo $Port @ ${Baud} 8N1 (DTR/RTS off, sem handshake). Ctrl+C para sair." -ForegroundColor Cyan
+    Write-Host "Listening on $Port @ ${Baud} 8N1 (DTR/RTS off, no handshake). Ctrl+C to exit." -ForegroundColor Cyan
 
     while ($true) {
         $n = $sp.BytesToRead
@@ -55,10 +55,10 @@ try {
     }
 }
 catch {
-    Write-Host "`nErro/porta fechada: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "`nError/port closed: $($_.Exception.Message)" -ForegroundColor Red
 }
 finally {
     if ($sp.IsOpen) { $sp.Close() }
     if ($writer) { $writer.Close() }
-    Write-Host "`nEncerrado." -ForegroundColor Yellow
+    Write-Host "`nStopped." -ForegroundColor Yellow
 }

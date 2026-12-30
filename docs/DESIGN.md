@@ -1,109 +1,115 @@
-# Simulador pré-flash — AS-202TE / ADM 3.5.9.RWM1
+# Pre-flash simulator — AS-202TE / ADM 3.5.9.RWM1
 
-Objetivo: validar, **antes de escrever qualquer byte na flash do NAS**, que
-(a) uma imagem ADM customizada seria aceita pelo `fwupdate` real, (b) o bloco
-MFH reconstruído passaria na verificação SHA-256 do CEFDK, e (c) o bootstrap
-+ Alpine no USB bootariam de fato. Nada aqui toca em hardware.
+Goal: validate **before writing any byte to the NAS flash** that
+(a) a custom ADM image would be accepted by the real `fwupdate`,
+(b) the reconstructed MFH block passes CEFDK's SHA-256 verification, and
+(c) the bootstrap + Alpine USB boot chain actually boots. Nothing here
+touches hardware.
 
-## Arquitetura em camadas
+## Layered architecture
 
 ```
 sim/
-  DESIGN.md                 <- este documento
+  DESIGN.md                 <- this document
   tools/
-    fwimg.py                <- camada L1: formato .img (parse/verify/build/sidecar)
-    mfhtool.py              <- camada L1: formato MFH (verify/show/resign/selftest)
-    harness.py              <- camada L2: simula árvore de aceitação do fwupdate
-    vm/                     <- camada L3: QEMU (boot do bootstrap + Alpine USB)
-  fixtures/                 <- imagens sintéticas geradas pelos testes
-  out/                      <- resultados de execução/relatórios
+    fwimg.py                <- L1: .img format (parse/verify/build/sidecar)
+    mfhtool.py              <- L1: MFH raw format (parse/build/verify/resign/selftest)
+    harness.py              <- L2: pure-Python acceptance model (early work)
+    l2test.py               <- L2: real fwupdate check_fw_valid test matrix
+    l2update.py             <- L2: real fwupdate full update-flow test with fake MTD
+    sandbox.sh              <- proot + qemu-i386 isolated runner
+  mtdmock/fakemtd.c         <- i386 LD_PRELOAD MTD ioctl shim
+  seed/shm/                 <- synthetic NAS shared memories/semaphores
+  sysroot/, sysroot_update/ <- extracted ADM initramfs + mocks (gitignored)
 ```
 
-## Camada L1 — formato de arquivo (feito)
+## Layer L1 — file formats (done)
 
-### `.img` do ADM
-Fatos extraídos por RE de `fwupdate`/`libnasman` + observação do
+### ADM `.img`
+
+Facts from `fwupdate`/`libnasman` RE and observation of
 `X86_3.5.9.RWM1.img`:
 
-- Header shell de texto com **exatamente 21 linhas** (`kernel_skip=21`),
-  seguido de um **tar** com:
+- Shell-script text header of **exactly 20 lines** (`kernel_skip=21` ->
+  `tail -n +21`), followed by a **tar** containing:
   `initramfs`, `initramfs.cksum`, `initramfs.md5sum`,
   `builtin.tgz`, `builtin.tgz.cksum`, `builtin.tgz.md5sum`,
   `bzImage`, `bzImage.cksum`, `bzImage.md5sum`.
-- Chaves do header: `image_type=firmware`, `architecture=x86`,
+- Header keys: `image_type=firmware`, `architecture=x86`,
   `support_models=as-2xx as-3xx`, `version`, `base_version`,
   `initramfs_size/initramfs_skip`, `builtinfs_size/builtinfs_skip`,
   `kernel_skip`, `body_skip`, `script_line`, `md5sum`.
-- **A checagem de MD5 real** (`Check_Firmware_Md5sum` → `Get_File_Md5sum` +
-  `Get_Md5file_Md5sum`) compara `md5(arquivo)` com a **primeira linha de
-  `<arquivo>.md5sum`** (sidecar). O campo `md5sum=` do header é metadado e
-  não é o que decide a aceitação.
-- `fwimg.py verify` replica: sidecar, architecture, support_models,
-  image_type, conteúdo do tar. `fwimg.py build` gera um `.img` no layout
-  oficial; `fwimg.py sidecar` gera o sidecar.
+- **Embedded header MD5 rule** (`0x8050ea0`): replace the 32 hex chars after
+  `md5sum=` with `md5("ASUSTOR" + 9 NULs)` =
+  `9e43e45f1befa4851add69ce458f9290`, MD5 the whole file, restore the field,
+  compare.
+- **Component MD5 check** (`Check_Firmware_Md5sum`): compares
+  `md5(file)` with the first line of the sidecar `<file>.md5sum` (the sidecar
+  is inside the tar for the three components).
+- `fwimg.py` implements parse/verify/build/sidecar. `fwimg.build` produces an
+  `.img` accepted by the real `fwupdate` (`check_fw_valid` exit 0).
 
-### Bloco MFH (flash SPI)
-Fatos extraídos de `libmfh.so`:
+### MFH block (SPI flash, offset 0x80000)
 
-- Um bloco = `0x1e0` bytes de dados + `SHA-256(dados)` em `0x1e0..0x200`.
-- **4 cópias redundantes** em `+0x000`, `+0x200`, `+0x400`, `+0x600`
-  (`chk_mfh_sig` verifica todas; `set_mfh_MD5_signatures` re-assina).
-- Magic `0xDEADD00D` (visto em `convert_to_mfh`).
-- **Sem RSA** no caminho de assinatura — só hash; portanto conseguimos
-  re-assinar um bloco modificado.
-- `mfhtool.py`: `selftest` (round-trip sintético: gera 4 cópias válidas,
-  corrompe, re-assina, re-verifica), `verify`, `show`, `resign`.
-- **Pendente**: offset base do MFH na flash do AS-202TE e layout das
-  entradas (só saem do dump real da flash / CEFDK).
+Facts from `libmfh.so` symbols/disassembly, confirmed by boot log and network:
 
-## Camada L2 — lógica de aceitação do fwupdate (parcial)
+- At flash `0x80000`: **4 redundant 0x200-byte copies** (`+0x000`, `+0x200`,
+  `+0x400`, `+0x600`).
+- Per-copy 0x14-byte header: present flag `1`, reserved `0`, next-copy
+  absolute flash address (`0x80200`, `0x80400`, `0x80600`, `0`), entry count,
+  boot-list index count.
+- Entries are **32 bytes**: `type`, `id`, `flags` (`0x80000000` = active),
+  `offset`, `size`, and a **12-byte label**.
+- Per-copy `SHA-256` of the first `0x1e0` bytes stored at `+0x1e0`. No RSA;
+  signatures can be recomputed by us.
+- `0xDEADD00D` is only the in-memory empty-slot sentinel in libmfh, not the
+  raw magic.
+- Reconstructed AS-202TE layout from the serial boot log:
+  `bl_params` at `0xb15f0` size `0x80000`; `script` at `0x170a04` size
+  `0xaa`; `kernel` at `0x170aae` size `0x27c730`; `ramdisk` at `0x3ed1de`
+  size `0xc12278`.
 
-`harness.py` simula, em ordem, o que o binário real checa:
+## Layer L2 — fwupdate acceptance and update flow (done in emulation)
 
-1. `Get_Image_File_Property` — header parseável.
-2. `Architecture_Supported` — `architecture` == `x86` (NAS é i686).
-3. `Model_Supported` — `support_models` contém `as-2xx` (família do AS-202TE).
-4. `Check_Firmware_Md5sum(path)` — `md5(img)` == 1ª linha de `<img>.md5sum`.
-5. `Is_Same_Version` — mesma versão é rejeitada
-   ("Updating firmware to the same version is not allowed").
-6. `Is_Newer_Version` / `Is_Downgradable_To` — precisa ser mais nova que a
-   atual; downgrade é rejeitado.
-7. `image_type == firmware`, presença dos 3 arquivos do tar.
+`harness.py` was the early pure-Python model of the checks. It has been
+superseded by running the **real binary** in the sandbox:
 
-Saída: PASS/FAIL por checagem + veredito ACCEPTED/REJECTED (exit code).
-É uma simulação **lógica** das checagens que lemos no disassembly; ainda não
-executa o binário real.
+1. `l2test.py` — `check_fw_valid` exit-code matrix (9 cases), ALL PASS.
+2. `l2update.py` — real `fwupdate fwupdate` with fake `/dev/mtd0`,
+   `libfakemtd.so`, reconstructed signed MFH, fake `/proc/socinfo`, fake
+   NAS shared memories and semaphores. It completes exit 0 and writes matching
+   MFH entries, autoscript, sysparam, kernel and initramfs into the fake
+   flash. PASS.
 
-### Próximo passo L2 (mais fiel)
-Rodar o `fwupdate` real de 32 bits num **qemu-i386 user-mode** (ou chroot
-i386), interceptando `ioctl`/`open` para simular a flash (LD_PRELOAD ou
-seccomp/ptrace). Isso valida a imagem contra o binário verdadeiro, não só
-contra a nossa leitura dele.
+See `docs/L2.md` for the full details.
 
-## Camada L3 — boot real em VM (pendente)
+## Layer L3 — full-system boot (pending)
 
-- **QEMU** (`qemu-system-i386`, TCG) com:
-  - disco virtual contendo o layout do disco do ADM;
-  - um "USB" (drive qemu) com a imagem Alpine preparada;
-  - kernel de bootstrap + cmdline equivalentes;
-  - serial redirecionada para arquivo (`-serial file:...`).
-- Objetivo: ver o bootstrap inicializar USB/ext4, fazer `kexec` e o Alpine
-  subir até login — sem hardware. Se o bootstrap funcionar em QEMU com o
-  layout certo, é forte evidência antes de gravar/flashar.
-- Limite conhecido: QEMU não emula as excentricidades do CEFDK (e820,
-  janela de cópia, `pci=realloc,nocrs`); isso fica para a validação no
-  hardware real via serial.
+- **QEMU** (`qemu-system-i386`, TCG) with:
+  - a virtual disk containing the ADM disk layout;
+  - a "USB" drive with the Alpine image;
+  - bootstrap kernel + equivalent cmdline;
+  - serial redirected to a file (`-serial file:...`).
+- Goal: see the bootstrap initialize USB/ext4, run `kexec`, and boot Alpine to
+  a login prompt without hardware. If the bootstrap works in QEMU, it is
+  strong evidence before writing/flashing.
+- Known limitation: QEMU does not emulate CEFDK quirks (e820, copy window,
+  `pci=realloc,nocrs`); final validation must still happen on real hardware
+  over the serial console.
 
-## Estado atual e critérios de "pronto"
+## Current state / readiness criteria
 
-| Item | Estado |
+| Item | State |
 |---|---|
-| `fwimg.py` parse/verify/build/sidecar | implementado; corrigindo parser do header |
-| `mfhtool.py` SHA-256 4 cópias | implementado; `selftest` PASS |
-| `harness.py` checks do fwupdate | implementado; falta rodar os casos de teste |
-| `.img` sintético aceito pelo harness | pendente (próximo teste) |
-| offset/layout MFH do AS-202TE | bloqueado: precisa do dump da flash |
-| VM QEMU boot bootstrap+Alpine | pendente |
+| `fwimg.py` parse/verify/build/sidecar | implemented; tested against real fwupdate |
+| `mfhtool.py` raw MFH parse/build/resign/selftest | implemented; selftest PASS |
+| `l2test.py` real `check_fw_valid` matrix | implemented; ALL PASS (9 cases) |
+| `l2update.py` real full update flow on fake flash | implemented; PASS |
+| Reconstructed flash/MFH layout | confirmed for kernel/ramdisk/bl_params/script; unknown gaps await real dump |
+| Real serial console | decoded (115200 8N1 inverted); root shell/RedBoot visible |
+| Full real flash dump | pending (blocked only on interactive serial TX check) |
+| QEMU L3 boot of bootstrap + Alpine | pending |
 
-**Regra de ouro**: nenhuma das três camadas tem permissão de escrever em
-`/dev/mtd*`, `/dev/sd*` ou no COM do NAS. Só arquivos dentro de `sim/`.
+**Golden rule:** none of these layers has permission to write to `/dev/mtd*`,
+`/dev/sd*` or the NAS COM port. Only files inside `sim/` (and `/tmp/opencode`)
+are touched.
