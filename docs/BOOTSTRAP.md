@@ -1,0 +1,139 @@
+# USB kexec bootstrap (L3)
+
+This document covers the stage-1 bootstrap kernel/initramfs built from
+`liwei/asustor-kbl` (Linux 3.4.26, i386) and validated in QEMU/L2. It is the
+external-boot path described in `docs/MODIFIED-FIRMWARE-PLAN.md`.
+
+## What it does
+
+1. CEFDK/RedBoot (or QEMU `-kernel/-initrd`) boots the stage-1 kernel with the
+   external initramfs (`bootstrap/init` + BusyBox + kexec).
+2. `bootstrap/init` mounts devtmpfs/proc/sysfs, lets USB storage enumerate and
+   searches for the boot partition:
+   - `bootuuid=<UUID>` / `bootlabel=<LABEL>` in the kernel cmdline
+     (`blkid`/`findfs`/`/dev/disk/by-*`);
+   - `bootdev=/dev/sdXN` override;
+   - otherwise scans `/dev/sd*` partitions and whole disks read-only.
+3. When `/boot/bzImage` and `/boot/cmdline` exist on the mounted partition, it
+   runs `kexec -l /boot/bzImage [--initrd=/boot/ramdisk]
+   --command-line="$(cat /boot/cmdline)"` and `kexec -e`.
+4. The target stage-2 kernel (e.g. Alpine) takes over. If nothing is found or
+   kexec fails, it falls back to a BusyBox shell on the serial console.
+
+Expected USB boot partition layout (ext4/vfat, any label/UUID):
+
+```
+/boot/bzImage     target kernel
+/boot/ramdisk     optional initramfs (cpio.gz/xz or whatever the target accepts)
+/boot/cmdline     target kernel command line (single line)
+```
+
+## Building
+
+The build needs an `asustor-kbl` checkout. If `KBL_SRC` is not given, the
+script clones `https://github.com/liwei/asustor-kbl` into
+`third_party/asustor-kbl` (gitignored).
+
+```bash
+# 1. build patched Linux 3.4.26 stage-1 bzImage + external initramfs
+KBL_SRC=/path/to/asustor-kbl scripts/build_bootstrap.sh out/bootstrap
+# 2. optional: package a custom ADM .img (kernel+initramfs+original builtin)
+scripts/build_bootstrap_img.sh
+# 3. fetch QEMU system emulator + runtime libs into sim/tools/qsys (no sudo)
+scripts/install_qemu_system.sh
+# 4. run the QEMU USB-scan + kexec handoff test
+scripts/test_bootstrap_l3.sh
+# 5. run the custom bootstrap .img through the real fwupdate update flow (L2)
+scripts/prepare_update_sysroot.sh   # once
+python3 sim/tools/l2bootstrap.py
+```
+
+Generated outputs go to `out/bootstrap/` (gitignored):
+
+- `bzImage` — `CONFIG_KEXEC=y`, USB EHCI/UHCI/Etron, usb-storage, ext4/vfat,
+  SCSI disk, no embedded initramfs, `-mno-movbe` for CE5315/QEMU-
+  compatibility.
+- `initramfs.cpio.gz` — BusyBox + kexec + `bootstrap/init`.
+- `bootstrap.img` — 3.6.0.RAAA ADM image with the bootstrap kernel/initramfs
+  and the original `builtin.tgz`; sidecars use the correct **POSIX `cksum`**
+  algorithm (`fwimg.posix_cksum`), not zlib CRC32.
+
+## Modern-toolchain patches
+
+`bootstrap/patches/asustor-kbl-modern-gcc.patch` contains the small fixes
+needed to compile the 2012 tree with gcc 14 / binutils 2.44:
+
+- `arch/x86/boot/Makefile`: add `-fno-pic -fno-pie` to the 16-bit setup code
+  (modern GCC defaults to PIE; `.code16gcc` cannot assemble GOTOFF relocs).
+- `arch/x86/boot/boot.h`: force segment-register operands to registers
+  (`"r"` instead of `"rm"`); GCC 14 otherwise picks memory destinations that
+  are illegal for `mov %reg,%fs/%gs`.
+- `arch/x86/include/asm/atomic64_32.h`: indirect call via a register instead
+  of the old `"i"` symbol constraint.
+- `arch/x86/include/asm/percpu.h`: `percpu_read_stable` uses `"m"` instead of
+  the old `"p" (&var)` constraint.
+- `drivers/acpi/osl.c`: drop `__initdata` from `osi_setup_entries` to avoid a
+  GCC 14 section-type conflict.
+
+The build script also:
+- copies `include/linux/compiler-gcc4.h` to `compiler-gcc14.h`;
+- disables `CONFIG_DEBUG_BUGVERBOSE` (old `%c0` inline-asm constraint);
+- enables `CONFIG_USB_UHCI_HCD` for QEMU testing (real hardware uses the
+  Etron HCD driver already in `kbl_defconfig`);
+- sets `CONFIG_INITRAMFS_SOURCE=""` (external initramfs) and
+  `CONFIG_PHYSICAL_ALIGN=0x400000`;
+- builds with `KCFLAGS="-mno-movbe -fno-pic -fno-pie -fcommon ..."`.
+
+## Validation results (offline)
+
+### L3 QEMU test — PASS
+
+`scripts/test_bootstrap_l3.sh` boots the built stage-1 kernel with the
+external initramfs, attaches a 64 MB ext4 `BOOTUSB` disk via QEMU USB storage
+containing the official ADM 3.4.26 `bzImage` as stage 2 and a tiny stage-2
+initramfs that prints a marker:
+
+```
+AS-202TE kexec USB bootstrap init, PID:1
+  boot files found on /dev/sda
+  cmdline: console=ttyS0,115200 kexec-stage2=OK
+  kexec load ok, starting kernel
+[    0.000000] Kernel command line: console=ttyS0,115200 kexec-stage2=OK
+=== KEXEC STAGE 2 OK ===
+console=ttyS0,115200 kexec-stage2=OK
+```
+
+Result: **PASS** (USB enumeration, ext4 mount, cmdline/initrd handoff, kexec
+load and jump into the stage-2 kernel all verified in QEMU i386).
+
+### L2 custom `.img` update flow — PASS
+
+`sim/tools/l2bootstrap.py` copies `out/bootstrap/bootstrap.img` into the
+sandbox and runs the real `fwupdate fwupdate` flow against the fake 16 MB MTD:
+
+```
+fwupdate exit: 0
+MFH kernel: 0x170aae 0x1ad790 ramdisk: 0x31e23e 0x102567
+autoscript: spi_flash rd 0x00170aae 0x00200000 0x001ad790 |
+            spi_flash rd 0x0031e23e 0x02000000 0x00102567 | bootflash
+sysparam: [0x200000, 0x1ad790, 0x2000000, 0x102567,
+           0xba376218, 0x2776e092, 0x61a19685]
+RESULT: PASS
+```
+
+The real updater wrote the new kernel/initramfs at the expected offsets,
+generated a new RedBoot autoscript from the new MFH entries, and wrote the new
+sizes/POSIX checksums into the bootprop/sysparam block. The remaining stage is
+to prepare the actual Alpine USB rootfs/target kernel and validate that full
+chain in QEMU.
+
+## Known notes / limitations
+
+- The rebuilt 3.4.26 bootstrap kernel works when loaded directly by QEMU and
+  as stage 1 of kexec; using the **rebuilt 3.4.26 kernel itself as the kexec
+  stage-2 target** hangs in QEMU right after `Booting the kernel.` while the
+  official ADM kernel works. The target stage 2 is a modern Alpine kernel, so
+  this does not block the bootstrap path, but keep it in mind if debugging
+  kexec target loaders.
+- Real-hardware USB/CEFDK boot has not been tested yet; the full SPI flash dump
+  and recovery path are still prerequisites before writing the flash.

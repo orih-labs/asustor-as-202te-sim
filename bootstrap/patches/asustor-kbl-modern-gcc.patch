@@ -1,0 +1,92 @@
+diff --git a/arch/x86/boot/Makefile b/arch/x86/boot/Makefile
+index 5a747dd8..a94e6403 100644
+--- a/arch/x86/boot/Makefile
++++ b/arch/x86/boot/Makefile
+@@ -64,6 +64,7 @@ KBUILD_CFLAGS	:= $(LINUXINCLUDE) -g -Os -D_SETUP -D__KERNEL__ \
+ 		   $(call cc-option, -fno-stack-protector) \
+ 		   $(call cc-option, -mpreferred-stack-boundary=2)
+ KBUILD_CFLAGS	+= $(call cc-option, -m32)
++KBUILD_CFLAGS	+= -fno-pic -fno-pie
+ KBUILD_AFLAGS	:= $(KBUILD_CFLAGS) -D__ASSEMBLY__
+ GCOV_PROFILE := n
+ 
+diff --git a/arch/x86/boot/boot.h b/arch/x86/boot/boot.h
+index 18997e5a..4c7055ca 100644
+--- a/arch/x86/boot/boot.h
++++ b/arch/x86/boot/boot.h
+@@ -85,29 +85,29 @@ static inline void io_delay(void)
+ static inline u16 ds(void)
+ {
+ 	u16 seg;
+-	asm("movw %%ds,%0" : "=rm" (seg));
++	asm("movw %%ds,%0" : "=r" (seg));
+ 	return seg;
+ }
+ 
+ static inline void set_fs(u16 seg)
+ {
+-	asm volatile("movw %0,%%fs" : : "rm" (seg));
++	asm volatile("movw %0,%%fs" : : "r" (seg));
+ }
+ static inline u16 fs(void)
+ {
+ 	u16 seg;
+-	asm volatile("movw %%fs,%0" : "=rm" (seg));
++	asm volatile("movw %%fs,%0" : "=r" (seg));
+ 	return seg;
+ }
+ 
+ static inline void set_gs(u16 seg)
+ {
+-	asm volatile("movw %0,%%gs" : : "rm" (seg));
++	asm volatile("movw %0,%%gs" : : "r" (seg));
+ }
+ static inline u16 gs(void)
+ {
+ 	u16 seg;
+-	asm volatile("movw %%gs,%0" : "=rm" (seg));
++	asm volatile("movw %%gs,%0" : "=r" (seg));
+ 	return seg;
+ }
+ 
+diff --git a/arch/x86/include/asm/atomic64_32.h b/arch/x86/include/asm/atomic64_32.h
+index 19811991..c9390679 100644
+--- a/arch/x86/include/asm/atomic64_32.h
++++ b/arch/x86/include/asm/atomic64_32.h
+@@ -24,8 +24,8 @@ typedef struct {
+ 
+ #ifdef CONFIG_X86_CMPXCHG64
+ #define __alternative_atomic64(f, g, out, in...) \
+-	asm volatile("call %P[func]" \
+-		     : out : [func] "i" (atomic64_##g##_cx8), ## in)
++	asm volatile("call *%[func]" \
++		     : out : [func] "r" (atomic64_##g##_cx8), ## in)
+ 
+ #define ATOMIC64_DECL(sym) ATOMIC64_DECL_ONE(sym##_cx8)
+ #else
+diff --git a/arch/x86/include/asm/percpu.h b/arch/x86/include/asm/percpu.h
+index 7a11910a..d0a96904 100644
+--- a/arch/x86/include/asm/percpu.h
++++ b/arch/x86/include/asm/percpu.h
+@@ -360,7 +360,7 @@ do {									\
+  * stable for the duration of the respective task.
+  */
+ #define percpu_read(var)		percpu_from_op("mov", var, "m" (var))
+-#define percpu_read_stable(var)		percpu_from_op("mov", var, "p" (&(var)))
++#define percpu_read_stable(var)		percpu_from_op("mov", var, "m" (var))
+ #define percpu_write(var, val)		percpu_to_op("mov", var, val)
+ #define percpu_add(var, val)		percpu_add_op(var, val)
+ #define percpu_sub(var, val)		percpu_add_op(var, -(val))
+diff --git a/drivers/acpi/osl.c b/drivers/acpi/osl.c
+index c3881b2e..e5e802ce 100644
+--- a/drivers/acpi/osl.c
++++ b/drivers/acpi/osl.c
+@@ -1176,7 +1176,7 @@ struct osi_setup_entry {
+ 	bool enable;
+ };
+ 
+-static struct osi_setup_entry __initdata
++static struct osi_setup_entry
+ 		osi_setup_entries[OSI_STRING_ENTRIES_MAX] = {
+ 	{"Module Device", true},
+ 	{"Processor Device", true},

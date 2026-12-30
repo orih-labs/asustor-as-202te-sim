@@ -94,9 +94,39 @@ def extract(img_path: str, outdir: str) -> dict:
     return fields
 
 
+def _cksum_table():
+    table = []
+    for i in range(256):
+        c = i << 24
+        for _ in range(8):
+            c = ((c << 1) ^ 0x04C11DB7) & 0xFFFFFFFF if (c & 0x80000000) else (c << 1) & 0xFFFFFFFF
+        table.append(c)
+    return table
+
+
+_CKSUM_TABLE = _cksum_table()
+
+
+def posix_cksum(data: bytes):
+    """POSIX `cksum` CRC (name+length), used by ASUSTOR .cksum and bootprop.
+
+    Note: this is NOT zlib.crc32().  The ADM bootprop stores this value in
+    Mfh_Write_SysParam and RedBoot's POSIX cksum check compares it against the
+    real kernel/initramfs bytes.
+    """
+    crc = 0
+    tbl = _CKSUM_TABLE
+    for b in data:
+        crc = ((crc << 8) & 0xFFFFFFFF) ^ tbl[((crc >> 24) ^ b) & 0xFF]
+    n = len(data)
+    while n:
+        crc = ((crc << 8) & 0xFFFFFFFF) ^ tbl[((crc >> 24) ^ (n & 0xFF)) & 0xFF]
+        n >>= 8
+    return (crc ^ 0xFFFFFFFF) & 0xFFFFFFFF, len(data)
+
+
 def _write_sidecars(stage: str, names) -> None:
     """Create <name>.md5sum / <name>.cksum in the official format if missing."""
-    import zlib
     for name in names:
         p = os.path.join(stage, name)
         if not os.path.exists(p):
@@ -109,9 +139,9 @@ def _write_sidecars(stage: str, names) -> None:
         cksump = p + ".cksum"
         if not os.path.exists(cksump):
             data = open(p, "rb").read()
-            crc = zlib.crc32(data) & 0xffffffff  # POSIX cksum differs but unused by md5 check
+            crc, size = posix_cksum(data)
             with open(cksump, "w") as f:
-                f.write(f"{crc} {len(data)} /asustor/custom/{name}\n")
+                f.write(f"{crc} {size} /asustor/custom/{name}\n")
 
 
 def build(out_img: str, parts_dir: str, header: dict) -> None:

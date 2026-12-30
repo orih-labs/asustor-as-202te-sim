@@ -20,6 +20,10 @@ sim/
     sandbox.sh              <- proot + qemu-i386 isolated runner
   mtdmock/fakemtd.c         <- i386 LD_PRELOAD MTD ioctl shim
   seed/shm/                 <- synthetic NAS shared memories/semaphores
+  tools/l2bootstrap.py      <- L2 real fwupdate update flow with custom bootstrap .img
+bootstrap/                  <- stage-1 init script + modern-gcc patch set
+scripts/build_bootstrap.sh  <- build stage-1 bzImage + external initramfs
+scripts/test_bootstrap_l3.sh<- QEMU USB scan + kexec handoff test
   sysroot/, sysroot_update/ <- extracted ADM initramfs + mocks (gitignored)
 ```
 
@@ -80,22 +84,27 @@ superseded by running the **real binary** in the sandbox:
    NAS shared memories and semaphores. It completes exit 0 and writes matching
    MFH entries, autoscript, sysparam, kernel and initramfs into the fake
    flash. PASS.
+3. `l2bootstrap.py` — same flow with the custom bootstrap `.img`
+   (3.6.0.RAAA, patched Linux 3.4.26 stage-1 kernel + external initramfs).
+   PASS; new offsets, autoscript and POSIX `cksum` bootprop values match.
 
 See `docs/L2.md` for the full details.
 
-## Layer L3 — full-system boot (pending)
+## Layer L3 — full-system boot (in progress)
 
-- **QEMU** (`qemu-system-i386`, TCG) with:
-  - a virtual disk containing the ADM disk layout;
-  - a "USB" drive with the Alpine image;
-  - bootstrap kernel + equivalent cmdline;
-  - serial redirected to a file (`-serial file:...`).
-- Goal: see the bootstrap initialize USB/ext4, run `kexec`, and boot Alpine to
-  a login prompt without hardware. If the bootstrap works in QEMU, it is
-  strong evidence before writing/flashing.
-- Known limitation: QEMU does not emulate CEFDK quirks (e820, copy window,
-  `pci=realloc,nocrs`); final validation must still happen on real hardware
-  over the serial console.
+- `asustor-kbl` Linux 3.4.26 patched for gcc 14/binutils 2.44 and built as a
+  stage-1 i386 `bzImage` with `CONFIG_KEXEC=y`, USB EHCI/UHCI/Etron,
+  usb-storage, ext4/vfat, no embedded initramfs.
+- External initramfs (`bootstrap/init`): BusyBox + kexec; scans USB by
+  `bootuuid=`/`bootlabel=` or `/dev/sd*`, mounts read-only and kexecs
+  `/boot/bzImage` + optional `/boot/ramdisk` with `/boot/cmdline`.
+- QEMU i386 test (`scripts/test_bootstrap_l3.sh`): synthetic 64 MB ext4 USB
+  labelled `BOOTUSB` with the official ADM 3.4.26 kernel as stage 2; **PASS**
+  (USB enumeration, ext4 mount, kexec load/jump, stage-2 marker).
+- Pending: build the actual Alpine USB (modern i386 kernel + rootfs) and boot
+  it through the same QEMU path to a login prompt. QEMU does not emulate CEFDK
+  quirks (e820, copy window, `pci=realloc,nocrs`); final validation must still
+  happen on hardware over the serial console.
 
 ## Current state / readiness criteria
 
@@ -108,7 +117,9 @@ See `docs/L2.md` for the full details.
 | Reconstructed flash/MFH layout | confirmed for kernel/ramdisk/bl_params/script; unknown gaps await real dump |
 | Real serial console | decoded (115200 8N1 inverted); root shell/RedBoot visible |
 | Full real flash dump | pending (blocked only on interactive serial TX check) |
-| QEMU L3 boot of bootstrap + Alpine | pending |
+| QEMU L3 boot of bootstrap + USB scan + kexec | PASS (stage 2 = official ADM kernel) |
+| Alpine modern kernel/rootfs USB in QEMU | pending |
+| Custom bootstrap `.img` via real fwupdate | PASS (`l2bootstrap.py`) |
 
 **Golden rule:** none of these layers has permission to write to `/dev/mtd*`,
 `/dev/sd*` or the NAS COM port. Only files inside `sim/` (and `/tmp/opencode`)

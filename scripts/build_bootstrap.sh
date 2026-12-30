@@ -1,0 +1,77 @@
+#!/bin/bash
+# Build the i386 kexec USB bootstrap kernel + external initramfs from
+# liwei/asustor-kbl (Linux 3.4.26) with a modern host gcc/binutils.
+#
+# Usage:
+#   KBL_SRC=/path/to/asustor-kbl scripts/build_bootstrap.sh [out_dir]
+# If KBL_SRC is unset it defaults to third_party/asustor-kbl in this repo and
+# clones https://github.com/liwei/asustor-kbl if missing.
+#
+# Outputs (gitignored under out/bootstrap by default):
+#   bzImage              - kernel with CONFIG_KEXEC=y, USB/UHCI/EHCI/Etron,
+#                          ext4/vfat, no embedded initramfs
+#   initramfs.cpio.gz    - external initramfs with BusyBox, kexec and
+#                          bootstrap/init (USB-by-UUID/label scan)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="${KBL_SRC:-$ROOT/third_party/asustor-kbl}"
+OUT="${1:-$ROOT/out/bootstrap}"
+PATCH="$ROOT/bootstrap/patches/asustor-kbl-modern-gcc.patch"
+JOBS="${JOBS:-$(nproc)}"
+
+if [ ! -d "$SRC" ]; then
+    mkdir -p "$(dirname "$SRC")"
+    git clone https://github.com/liwei/asustor-kbl "$SRC"
+fi
+
+echo "== applying modern-gcc patch (if not already applied) =="
+if git -C "$SRC" apply --check "$PATCH" 2>/dev/null; then
+    git -C "$SRC" apply "$PATCH"
+elif git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null; then
+    echo "patch already applied"
+else
+    echo "ERROR: patch does not apply cleanly to $SRC" >&2
+    exit 1
+fi
+# Old kernel only knows compiler-gcc3.h/gcc4.h; alias gcc14 to gcc4.
+if [ ! -e "$SRC/include/linux/compiler-gcc14.h" ]; then
+    cp "$SRC/include/linux/compiler-gcc4.h" "$SRC/include/linux/compiler-gcc14.h"
+fi
+
+echo "== configuring kernel =="
+(
+    cd "$SRC"
+    make ARCH=x86 kbl_defconfig >/dev/null
+    scripts/config --disable DEBUG_BUGVERBOSE
+    scripts/config --enable USB_UHCI_HCD
+    scripts/config --set-str INITRAMFS_SOURCE ""
+    scripts/config --set-val PHYSICAL_ALIGN 0x400000
+    # accept defaults for any newly exposed options
+    (yes "" 2>/dev/null || true) | make ARCH=x86 oldconfig >/dev/null
+)
+
+echo "== building bzImage with gcc $(gcc -dumpversion) =="
+# gcc 14 notes:
+# -mno-movbe: avoid MOVBE (Atom CE5315/CE5300 is pre-MOVBE and old gcc 4.6
+#   did not emit it for -march=atom; QEMU default qemu32 also lacks it).
+# -fcommon / relaxed diagnostics: 2012-era code on gcc 14.
+make -C "$SRC" ARCH=x86 -j"$JOBS" bzImage \
+    KCFLAGS="-mno-movbe -fno-pic -fno-pie -fcommon -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=int-conversion" \
+    >/dev/null
+
+echo "== building external initramfs =="
+mkdir -p "$OUT"
+GEN="$SRC/usr/gen_init_cpio"
+if [ ! -x "$GEN" ]; then
+    make -C "$SRC" ARCH=x86 usr/gen_init_cpio >/dev/null
+fi
+sed -e "s#KBL_BUSYBOX#$SRC/kbl/busybox-i686#g" \
+    -e "s#KBL_KEXEC#$SRC/kbl/kexec-i686#g" \
+    -e "s#BOOTSTRAP_INIT#$ROOT/bootstrap/init#g" \
+    "$ROOT/bootstrap/initramfs.list" > "$OUT/initramfs.list"
+"$GEN" "$OUT/initramfs.list" | gzip -9 > "$OUT/initramfs.cpio.gz"
+cp -f "$SRC/arch/x86/boot/bzImage" "$OUT/bzImage"
+
+echo "OK:"
+ls -l "$OUT/bzImage" "$OUT/initramfs.cpio.gz"
+sha256sum "$OUT/bzImage" "$OUT/initramfs.cpio.gz"

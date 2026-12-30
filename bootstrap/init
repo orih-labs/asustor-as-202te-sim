@@ -1,0 +1,127 @@
+#!/bin/busybox sh
+#
+# AS-202TE / CE5315 kexec USB bootstrap init.
+# Runs from the initramfs loaded by CEFDK/RedBoot (or QEMU -initrd).
+# Looks for a USB boot partition by bootuuid=/bootlabel=/bootdev= from the
+# kernel cmdline, or scans /dev/sd* partitions, then kexecs:
+#   /boot/bzImage + optional /boot/ramdisk with /boot/cmdline
+#
+# Runtime files are never written to the boot partition (mounted read-only).
+
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+
+/bin/busybox --install -s 2>/dev/null
+
+mount -t devtmpfs none /dev 2>/dev/null
+mount -t proc     none /proc 2>/dev/null
+mount -t sysfs    none /sys 2>/dev/null
+mkdir -p /dev /proc /sys /mnt
+
+# create static console nodes in case devtmpfs is unavailable
+[ -c /dev/console ] || mknod /dev/console c 5 1 2>/dev/null
+[ -c /dev/null ]    || mknod /dev/null c 1 3 2>/dev/null
+[ -c /dev/ttyS0 ]   || mknod /dev/ttyS0 c 4 64 2>/dev/null
+
+echo /sbin/mdev > /proc/sys/kernel/hotplug 2>/dev/null
+mdev -s 2>/dev/null
+
+echo "----------------------------------------"
+echo "AS-202TE kexec USB bootstrap init, PID:$$"
+echo "----------------------------------------"
+
+# Parse bootuuid=/bootlabel=/bootdev= from the kernel command line.
+BOOT_UUID=""
+BOOT_LABEL=""
+BOOT_DEV=""
+for arg in $(cat /proc/cmdline); do
+    case "$arg" in
+        bootuuid=*)  BOOT_UUID="${arg#bootuuid=}" ;;
+        bootlabel=*) BOOT_LABEL="${arg#bootlabel=}" ;;
+        bootdev=*)   BOOT_DEV="${arg#bootdev=}" ;;
+    esac
+done
+
+find_boot_device() {
+    if [ -n "$BOOT_DEV" ]; then
+        echo "$BOOT_DEV"
+        return 0
+    fi
+    if [ -n "$BOOT_UUID" ]; then
+        # mdev can create /dev/disk/by-uuid; fall back to blkid probing
+        if [ -e "/dev/disk/by-uuid/$BOOT_UUID" ]; then
+            readlink -f "/dev/disk/by-uuid/$BOOT_UUID"
+            return 0
+        fi
+        blkid -U "$BOOT_UUID" 2>/dev/null && return 0
+        findfs "UUID=$BOOT_UUID" 2>/dev/null && return 0
+    fi
+    if [ -n "$BOOT_LABEL" ]; then
+        if [ -e "/dev/disk/by-label/$BOOT_LABEL" ]; then
+            readlink -f "/dev/disk/by-label/$BOOT_LABEL"
+            return 0
+        fi
+        blkid -L "$BOOT_LABEL" 2>/dev/null && return 0
+        findfs "LABEL=$BOOT_LABEL" 2>/dev/null && return 0
+    fi
+    return 1
+}
+
+boot_from_device() {
+    dev="$1"
+    [ -b "$dev" ] || return 1
+    echo "trying $dev ..."
+    if ! mount -t auto -o ro "$dev" /mnt 2>/dev/null; then
+        echo "  mount failed"
+        return 1
+    fi
+    if [ -e /mnt/boot/bzImage ] && [ -e /mnt/boot/cmdline ]; then
+        cmdline="$(cat /mnt/boot/cmdline)"
+        echo "  boot files found on $dev"
+        echo "  cmdline: $cmdline"
+        if [ -e /mnt/boot/ramdisk ]; then
+            kexec -l /mnt/boot/bzImage --initrd=/mnt/boot/ramdisk --command-line="$cmdline"
+        else
+            kexec -l /mnt/boot/bzImage --command-line="$cmdline"
+        fi
+        rc=$?
+        if [ $rc -eq 0 ]; then
+            echo "  kexec load ok, starting kernel"
+            umount /mnt 2>/dev/null
+            kexec -e
+            echo "  kexec -e returned"
+        else
+            echo "  kexec load failed ($rc)"
+        fi
+        umount /mnt 2>/dev/null
+        return 1
+    fi
+    umount /mnt 2>/dev/null
+    return 1
+}
+
+# Let USB storage enumerate (up to ~10 s), then try explicitly configured
+# device/label/UUID first.
+i=0
+while [ $i -lt 50 ]; do
+    mdev -s 2>/dev/null
+    if ls /dev/sd? /dev/sd?[0-9] /dev/sd?[0-9][0-9] >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.2
+    i=$((i + 1))
+done
+
+dev="$(find_boot_device 2>/dev/null)"
+if [ -n "$dev" ] && boot_from_device "$dev"; then
+    :
+fi
+
+# Scan all USB-style SCSI disk nodes; partitions first, then whole disks.
+for dev in /dev/sd?[0-9][0-9] /dev/sd?[0-9] /dev/sd?; do
+    [ -b "$dev" ] || continue
+    boot_from_device "$dev" || true
+done
+
+echo "no bootable USB partition found; falling back to shell"
+exec /bin/busybox sh

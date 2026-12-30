@@ -27,6 +27,21 @@
     fake 16 MB MTD with reconstructed AS-202TE layout (exit 0).
   - `mtdmock/fakemtd.c` — freestanding i386 `LD_PRELOAD` shim for
     `MEMGETINFO`/`MEMERASE`.
+  - `tools/l2bootstrap.py` — real `fwupdate` update flow on the custom
+    bootstrap `.img`: **PASS**.
+- L3 bootstrap (offline, QEMU):
+  - Patched `asustor-kbl` Linux 3.4.26 for gcc 14/binutils 2.44
+    (`bootstrap/patches/`), built stage-1 `bzImage` + external initramfs with
+    `bootstrap/init` (USB by label/UUID, `/dev/sd*` fallback).
+  - `scripts/test_bootstrap_l3.sh`: QEMU i386 + synthetic ext4 USB (label
+    `BOOTUSB`) + kexec into the official ADM 3.4.26 kernel as stage 2 —
+    **PASS** (USB found, kexec load ok, stage-2 marker printed).
+  - `scripts/build_bootstrap_img.sh` + `sim/tools/l2bootstrap.py`: custom
+    3.6.0.RAAA `.img` with bootstrap kernel/initramfs accepted and written by
+    real `fwupdate` into fake flash, with correct new offsets, autoscript and
+    POSIX `cksum` bootprop values — **PASS**.
+  - `fwimg.py` sidecar `.cksum` generation fixed to use real POSIX `cksum`
+    (not zlib crc32).
 - `docs/L2.md` documents the whole L2 stack, MFH format, reconstructed flash
   layout and test result.
 - `docs/serial-console/` contains the decoded boot log, methodology, raw
@@ -47,10 +62,11 @@
 - HDMI boot console still requires a custom kernel display/fbcon port
   (stock kernel lacks fbcon/simplefb; SMD/GDL modules are proprietary and
   loaded late in Media mode).
-- L3 (QEMU full-system) validation of the custom bootstrap `.img`
-  (`bzImage` with `CONFIG_KEXEC=y` + USB initramfs scanning by UUID/label,
-  then kexec into Alpine) not started yet. Host gcc 14/binutils 2.44 also
-  needs an older i686 toolchain (or small kernel build patches) for the
-  `asustor-kbl` 3.4.26 tree; see `docs/MODIFIED-FIRMWARE-PLAN.md`.
+- Prepare the actual **Alpine USB** (target modern kernel + rootfs) and test
+  the full stage-1 -> Alpine boot in QEMU (L3 currently validates stage 1 and
+  kexec handoff using the official ADM kernel as stage 2).
+- Note: the rebuilt 3.4.26 kernel works direct in QEMU and as kexec stage 1,
+  but hangs in QEMU if used itself as the kexec stage-2 target; the official
+  ADM kernel works as stage 2. See `docs/BOOTSTRAP.md`.
 - Do **not** write real SPI flash until a full dump/backup and recovery path
   are proven.

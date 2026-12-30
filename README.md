@@ -30,6 +30,8 @@ modern kernel), keeping the internal disks intact and booting from USB.
   (mologie, liwei/*, openHC, mafredri/*, rgsilva, ruza.eu).
 - `docs/MODIFIED-FIRMWARE-PLAN.md` — analysis of external boot (kexec/USB) and
   boot-time HDMI, updated with the decoded flash layout and safety gates.
+- `docs/BOOTSTRAP.md` — USB kexec bootstrap (patched Linux 3.4.26 stage 1 +
+  external initramfs), QEMU L3 test and custom `.img` L2 update-flow result.
 - `docs/HARDWARE-AS-202TE.md` — board photos/connector notes and serial
   header observations.
 - `docs/serial-console/` — decoded serial console (`ttyS0`): **UART 115200 8N1
@@ -48,6 +50,9 @@ modern kernel), keeping the internal disks intact and booting from USB.
   verifies the result against the serial boot-log offsets.
 - `sim/tools/sandbox.sh` — isolated proot + qemu-i386 runner with a private
   tmpfs `/dev/shm` (see docs/L2.md).
+- `sim/tools/l2bootstrap.py` — runs the real `fwupdate` update flow on the
+  custom bootstrap `.img` and verifies new MFH entries, autoscript, sysparam
+  checksums and payloads.
 - `sim/tools/parse_serial_dump.py` — reconstructs a flash dump from an
   inverted-console log containing a `___DUMP_BEGIN___` / `___DUMP_END___`
   base64+gzip payload (offline helper, no hardware access).
@@ -62,6 +67,16 @@ modern kernel), keeping the internal disks intact and booting from USB.
 - `scripts/prepare_update_sysroot.sh` — creates `sim/sysroot_update` for
   `fwupdate fwupdate` flow tests.
 - `scripts/build_mtdmock.sh` — builds `sim/mtdmock/libfakemtd.so`.
+- `bootstrap/init` — USB-by-UUID/label kexec init script for the external
+  bootstrap initramfs; `bootstrap/patches/` has the modern-gcc patch set.
+- `scripts/build_bootstrap.sh` — builds the patched i386 bootstrap `bzImage`
+  and external `initramfs.cpio.gz` (from `asustor-kbl`).
+- `scripts/build_bootstrap_img.sh` — packages `out/bootstrap/bootstrap.img`
+  (3.6.0.RAAA custom ADM image with original `builtin.tgz`).
+- `scripts/install_qemu_system.sh` — fetches `qemu-system-i386` + deps into
+  `sim/tools/qsys` without root.
+- `scripts/test_bootstrap_l3.sh` — QEMU L3 test: USB ext4 scan + kexec into a
+  stage-2 kernel.
 - `sim/seed/shm/` — synthetic `.nas.summary/.nas.diskstat/.nas.partstat`,
   `/HALINFO` and semaphore mocks.
 
@@ -82,10 +97,18 @@ scripts/prepare_update_sysroot.sh
 python3 sim/tools/l2update.py
 # 6. MFH raw format self-test
 python3 sim/tools/mfhtool.py selftest
+# 7. L3 bootstrap build + QEMU kexec test (needs asustor-kbl checkout)
+KBL_SRC=/path/to/asustor-kbl scripts/build_bootstrap.sh out/bootstrap
+scripts/install_qemu_system.sh
+scripts/test_bootstrap_l3.sh
+# 8. custom bootstrap .img accepted/written by the real fwupdate flow
+scripts/build_bootstrap_img.sh
+python3 sim/tools/l2bootstrap.py
 ```
 
 Expected: `l2test.py` -> `RESULT: ALL PASS`; `l2update.py` -> `RESULT: PASS`;
-`mfhtool.py selftest` -> `selftest: PASS`.
+`mfhtool.py selftest` -> `selftest: PASS`; `test_bootstrap_l3.sh` ->
+`RESULT: PASS`; `l2bootstrap.py` -> `RESULT: PASS`.
 
 ## Key findings
 
@@ -104,6 +127,10 @@ Expected: `l2test.py` -> `RESULT: ALL PASS`; `l2update.py` -> `RESULT: PASS`;
   (0x27c730), ramdisk `0x3ed1de` (0xc12278).
 - Real `fwupdate` update flow reproduces these exact offsets and writes valid
   MFH/autoscript/sysparam/kernel/ramdisk into the fake flash (`l2update.py`).
+- USB kexec bootstrap (Linux 3.4.26 `asustor-kbl` patched for gcc 14) builds,
+  scans an ext4 USB boot partition by label/UUID, kexecs into a stage-2 kernel
+  in QEMU (`test_bootstrap_l3.sh` PASS), and its custom `.img` is accepted and
+  written by real `fwupdate` (`l2bootstrap.py` PASS). See `docs/BOOTSTRAP.md`.
 - Serial console is **inverted TTL UART 115200 8N1** (idle low, start bit
   high); FT232 hardware UART shows garbage, but D2XX bit-bang at 800 kbaud with
   software decode recovers the full boot log.
