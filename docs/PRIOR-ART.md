@@ -265,6 +265,36 @@ relevance to this project.
     discovery, ADM launcher, WoL). Ecosystem tool; also documents the ACC
     discovery protocol.
 
+### What is directly reusable from this round
+
+- **Official `linux-3.4.26-i386.config` (`asgpl`, ADM3.0.0)** — cross-check
+  against our bootstrap kernel config (`scripts/build_bootstrap.sh` /
+  `kbl_defconfig`) and use as the baseline checklist when porting CE5300
+  drivers (I2C_PXA_PCI, GPIO_INTELCE, ce5xx SPI, watchdog) to a modern
+  kernel. The ASUSTOR forum thread above documents the official config
+  usage policy.
+- **Upstream EHCI quirk for CE5300** (LKML patch above, GPL-2.0) — note it
+  for real-hardware USB bring-up: our boot log shows three CE5300 EHCI
+  controllers (`0000:01:0d.0/.1/.2`); check whether the `192e:0101`
+  revision quirk applies on the board.
+- **`billysimons/control4` boot dump** — independent CE5310 boot log on a
+  modern kernel; use it to cross-check our CE5300 platform/GPIO/ACPI
+  expectations when writing board notes for the modern-kernel port.
+- **`eagleusb/thecus-n2520`** — GPL-2.0 board drivers (PIC24/PICUART GPIO,
+  PCA9532 LEDs, Thecus hwmon) and the same `etxhci` driver: candidate
+  porting references alongside the ASUSTOR 3.4.26 tree. `imgtool`/`ceimggen`
+  are alternative boot-image tooling examples (we already have our own MFH
+  tooling).
+- **`powervr_sgx`** — keep as the reference for the future HDMI/GPU
+  sub-project (SGX545 on CE5300 with modern Mesa/DRM).
+- **0day-rubbish ADM RE** — independently validates our `.img` extraction
+  methodology and is the best public security analysis of ADM 3.5.9;
+  reinforces keeping ADM off untrusted networks while it is still running.
+- **Debian/TrueNAS playbooks** (johndavisnz gists, bernmc fancontrol,
+  mihnea.net guides, Thecus Debian heritage) — templates for the
+  real-hardware validation plan (fan/LED/OS replacement), not code to
+  vendor directly.
+
 ### How this changes the gap statement
 
 Still true: **no published work documents booting modern Linux on the

@@ -188,6 +188,22 @@ Expected: `l2test.py` -> `RESULT: ALL PASS`; `l2update.py` -> `RESULT: PASS`;
   LEDs via `asleddrv`/`/proc/asled`), CPU temperature via MSR `0x19c`.
   See `docs/ADM-REVERSE-ENGINEERING.md`.
 
+## License
+
+Code and scripts in this repository are licensed under
+**GPL-2.0-or-later** (see `LICENSE`; SPDX `GPL-2.0-or-later`). This choice
+keeps the repo compatible with the GPL-2.0 kernel-derived material this
+project builds on and may reuse or port:
+
+- ASUSTOR official GPL kernel sources and configs (`asgpl`) mirrored by
+  `liwei/asustor-linux-3.4.26` / `liwei/asustor-kbl` (Linux GPL-2.0 tree);
+- `mafredri/asustor-platform-driver` (GPL-2.0-or-later kernel modules);
+- openHC / `powervr_sgx` (GPL-2.0 kernel code + MIT userland);
+- Thecus N2520 RE (`eagleusb/thecus-n2520`) GPL-2.0 driver/board material.
+
+Full credit and reference list: `docs/PRIOR-ART.md`. No ASUSTOR-proprietary
+firmware, binaries or extracted rootfs files are committed here.
+
 ## Hardware / safety notes
 
 - Serial console: use 3.3 V FT232 (never connect adapter VCC), common GND,
