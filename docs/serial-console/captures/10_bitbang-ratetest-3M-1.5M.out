@@ -1,0 +1,5 @@
+open: 0
+baud 3000000 (r=0): 294912 amostras / 1512 ms = 196608 Sa/s | reads=72 | hi=0 | mudancas=0
+baud 1500000 (r=0): 180224 amostras / 1537 ms = 117257 Sa/s | reads=44 | hi=0 | mudancas=0
+baud 750000 (r=0): 131072 amostras / 1511 ms = 86803 Sa/s | reads=32 | hi=0 | mudancas=0
+baud 375000 (r=0): 135168 amostras / 1532 ms = 88230 Sa/s | reads=33 | hi=0 | mudancas=0

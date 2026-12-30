@@ -38,6 +38,11 @@ modern kernel), keeping the internal disks intact and booting from USB.
   tmpfs `/dev/shm` (see docs/L2.md).
 - `sim/tools/harness.py` — pure-Python acceptance-check model (used before the
   real binary was runnable).
+- `docs/serial-console/` — decodificação do console serial (ttyS0): UART 115200 8N1 com
+  **polaridade invertida**, metodologia completa, log de boot decodificado (ADM 3.5.9.RWM1)
+  e registros brutos (sanitizados).
+- `scripts/inverted-uart.ps1` — ferramenta para ler/enviar no console com polaridade
+  invertida via bit-bang no FT232 (800 kbaud), substitui/complementa `serial_listen.ps1`.
 - `scripts/install_tooling.sh` — fetches `qemu-user` + `proot` into
   `sim/tools/` without root.
 - `scripts/prepare_sysroot.sh` — rebuilds `sim/sysroot` from the official

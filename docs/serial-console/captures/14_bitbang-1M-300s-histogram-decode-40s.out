@@ -1,0 +1,12 @@
+amostras=304304128 tempo=300002 ms taxa=1014340 Sa/s nivel_inicial=1 transicoes=4816936
+HIST(us): 1:1908851 2:912722 3:703182 4:307261 5:279901 6:159091 7:181590 8:28668 9:24935 10:63360 11:32104 12:62158 13:17627 14:15734 15:10971 16:3421 17:2773 18:1597 19:981 20:726 21:669 22:631 23:564 24:468 25:441 26:409 27:399 28:369 29:367 30:287 31:8620 32:12455 33:8721 34:11695 35:10701 36:6666 37:5486 38:5807 39:3647 40:2935 41-100:17880 101-400:27 401-2000:11 2001-10000:5 10001+:23 
+baud 9600: validos=0 imprimiveis=0,0% comuns=0,0%
+baud 19200: validos=0 imprimiveis=0,0% comuns=0,0%
+baud 38400: validos=0 imprimiveis=0,0% comuns=0,0%
+baud 57600: validos=0 imprimiveis=0,0% comuns=0,0%
+baud 115200: validos=0 imprimiveis=0,0% comuns=0,0%
+baud 230400: validos=0 imprimiveis=0,0% comuns=0,0%
+baud 250000: validos=0 imprimiveis=0,0% comuns=0,0%
+baud 460800: validos=0 imprimiveis=0,0% comuns=0,0%
+baud 500000: validos=0 imprimiveis=0,0% comuns=0,0%
+

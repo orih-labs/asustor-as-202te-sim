@@ -1,0 +1,636 @@
+﻿
+AC_BOOT
+
+===== [lacuna 2,1 s @ 32,3 s] =====
+
+Intel(R) Consumer Electronics Firmware Development Kit (Intel(R) CEFDK)
+Copyright (C) 1999-2012 Intel Corporation. All rights reserved.
+Build Time (04/08/13 11:20:35).
+Searching 8051 FW in MFH...
+Load default 8051 FW from CEFDK, and please update a valid board 8051 FW!
+Splash: BMP found Width 1920  Height 1080
+Splash: BMP greater then SD display
+SMM: Ok
+ACPI Init: finished with table region from 00011aa0 to 00018000
+acpi: Created tables at 00011aa0-00018000
+PCIe Port0 setting: Auto
+PCIe Port1 setting: Auto
+
+ASUSTO BIOS Version : v0.28
+CEDK Version        : CE5300 (SMP enabled)
+8051 Firmware        : C0-1.0.49 (0x00050000)
+8051 FW I/O Module   : AS3XX-0.1.1
+Silicon Stepping     : D0 (PCI)
+Silicon SKU          : 0x079
+Board                : REF0
+CPU Threads          : 4
+CPU Multiplier       : 12
+CPU Bus Speed        : 100 MHz
+Memory Size          : 1024 MB
+Memory Type & Speed  : x16 DDR3-1600 (11-11-11) 
+Memory Configuration : A B Interleave Mode 1
+PCI Mode             : PCI Standard
+Boot Mode            : SPI-NOR
+Registered net controller: e1000e
+Registered net controller: e1000
+
+Link is not ready
+nicInit Failed
+Net initialization failed
+Press 'Enter' within 2 seconds to disable automatic boot.
+Hit a key to tart the shell...
+
+===== [lacuna 2,0 s @ 36,9 s] =====
+
+Attempting to boot from HDD...
+Reading boot sector...done.
+Error: Invalid boot sector.
+Running auto script...
+shell> spi_flash rd 0x00170aae 0x00200000 0x0027c730
+
+===== [lacuna 2,7 s @ 40,1 s] =====
+shell> spi_flash rd 0x003ed1de 0x02000000 0x00c12278
+
+===== [lacuna 13,2 s @ 53,3 s] =====
+shell> bootflash
+
++INT 13h SUB 15h: NOR unpresent
+INT 13h SUB 15h: eMMC not in service
+INT 13h SUB 15h: 1024 sectors for Redboot
+INT 13h SUB 15h: Redboot params at offset: 726512, size: 524288
+Set active_flash_device to: .spiNOR flash device.
+Active flash device     :.spiNOR
+Available flash devices :.spiNOR
+... Read from 0x03ffc000-0x04000000 at 0x0007c000: INT13h SUB 42h: Read 32 sectors at sector 0x3e0, to buf 0x00020800
+INT13h SUB 42h: Read 16384 bytes at Flash offset 0x12d5f0
+.
+No devices on SATA controller 0
+No devices on SATA controller 1
+... Read from 0x03ffb000-0x03ffc000 at 0x0007f000: INT13h SUB 42h: Read 8 sectors at sector 0x3f8, to buf 0x00020800
+INT13h SUB 42h: Read 4096 bytes at Flash offset 0x1305f0
+.
+**Warning** FLASH configuration checksum error or invalid key
+Use 'fconfig -i' to [re]initialize database
+
+RedBoot(tm) bootstrap and debug environment [RAM]
+Non-certified release, version 1.0023 - built 15:47:05, Sep 17 2013
+
+Platform: Intel Evansport (I386) AS-3XX series
+Copyright (C) 2000, 2001, 2002, 2003, 2004 Red Hat, Inc.
+Copyright (C) 2003, 2004, 2005, 2006 eCosCentric Limited
+
+Copyright (C) 2013 ASUSTOR Inc.
+
+RAM: 0x00100000-0x04000000, [0x00000000-0x03ff9000] available
+FLASH: 0x00000000 - 0x80000, 32 blocks of 0x00004000 bytes each.
+... Read from 0x00127c20-0x00127c9c at 0x00005000: INT13h SUB 42h: Read 1 sectors at sector 0x28, to buf 0x00020800
+INT13h SUB 42h: Read 512 bytes at Flash offset 0xb65f0
+.
+[ASUSTOR] NAS BOOT PROP Debug
+[ASUSTOR] kernel base  : 200000
+[ASUSTOR] kernel size  : 27c730
+[ASUSTOR] initfs base  : 2000000
+[ASUSTOR] initfs size  : c12278
+[ASUSTOR] kernel ckusm : 3926649428
+[ASUSTOR] initfs cksum : 2228398173
+[ASUSTOR] builtin cksum: 1637979781
+[ASUSTOR] Firmware ver.: 3.5.9.RWM1
+[ASUSTOR] Model name   : 
+[ASUSTOR] Redboot ver. : version 1.0023
+.n. Read from 0x00127d0-0x00127ef8 at 0x00006000: INT13h SUB 42h: Read 1 sectors at sector 0x30, to buf 0x00020800
+INT13h SUB 42h: Read 512 bytes at Flash offset 0xb75f0
+.
+... Read from 0x00127c18-0x00127c1c at 0x00006014: INT13h SUB 42h: Read 1 sectors at sector 0x30, to buf 0x00020800
+INT13h SUB 42h: Read 512 bytes at Flash offset 0xb75f0
+.
+[ASUSTOR] MD-UUID      : XXXXXXXX:XXXXXXXX:XXXXXXXX:XXXXXXXX
+[ASUSTOR] Reserved Mem : 312
+[ASUSTOR] Computing bzImage cksum for area 200000-47c730
+[ASUSTOR] POSIX cksum = 3926649428 2606896 (bzImage)
+[ASUSTOR] Kernel image checksum PASS
+[ASUSTOR] Computing initramfs cksum for area 2000000-2c12278
+[ASUSTOR] POSIX cksum = 2228398173 12657272 (initramfs)
+[ASUSTOR] Initramfs image checksum PASS
+[    0.000000] Initializing cgroup subsys cpuset
+[    0.000000] Initializing cgroup subsys cpu
+[    0.000000] Linux version 3.4.26 (root@asustor-sw1-daily-build-35) (gcc version 4.6.4 (crosstool-NG crosstool-ng-1.22.0 - i686 32-bit toolchain - ASUSTOR Inc.) ) #1 SMP PREEMPT Mon Aug 22 03:08:41 CST 2022
+[    0.000000] Disabled fast string operations
+[   r......BIOS-provided physical RAM map:
+[    0.000000]  BIOS-e820: 0000000000000000 - 0000000000000400 (usable)
+[    0.000000]  BIOS-e820: 0000000000000400 - 0000000000000500 (reserved)
+[    0.000000]  BIOS-e820: 0000000000000500 - 0000000000007c00 (usable)
+[    0.000000]  BIOS-e820: 0000000000007c00 - 0000000000007e00 (reserved)
+[    0.000000]  BIOS-e820: 0000000000007e00 - 0000000000010000 (usable)
+[    0.000000]  BIOS-e820: 0000000000010000 - 0000000000011000 (reserved)
+[    0.000000]  BIOS-e820: 0000000000011000 - 0000000000020000 (ACPI data)
+[    0.000000]  BIOS-e820: 0000000000020000 - 0000000000040000 (usable)
+[    0.000000]  BIOS-e820: 0000000000040000 - 0000000000050000 (reserved)
+[    0.000000]  BIOS-e820: 0000000000060200 - 0000000000060600 (reserved)
+[    0.000000]  BIOS-e820: 0000000000060600 - 0000000000080000 (usable)
+[    0.000000]  BIOS-e820: 0000000000080000 - 0000000000080020 (reserved)
+[    0.000000]  BIOS-e820: 0000000000080020 - 000000000009e000 (usable)
+[    0.000000]  BIOS-e820: 000000000009e000 - 000000000009f000 (reserved)
+[    0.000000]  BIOS-e820: 000000000009f000 - 000000000009fc00 (usable)
+[    0.000000]  BIOS-e820: 000000000009fc00 - 00000000000a0000 (reserved)
+[    0.000000]  BIOS-e820: 00000000000a0000 - 00000000000c0000 (unusable)
+[    0.000000]  BIOS-e820: 00000000000c0000 - 00000000000f0000 (reserved)
+[    0.000000]  BIOS-e820: 00000000000f0000 - 0000000000100000 (unusable)
+[    0.000000]  BIOS-e820: 0000000000100000 - 000000000c800000 (usable)
+[    0.000000]  BIOS-e820: 000000000c800000 - 0000000040000000 (reserved)
+[    0.000000]  BIOS-e820: 00000000e0000000 - 00000000f0000000 (reserved)
+[    0.000000]  BIOS-e820: 00000000fec00000 - 00000000fec04000 type 6
+[    0.000000]  BIOS-e820: 00000000fee00000 - 00000000fee00400 type 7
+[    0.000000]  BIOS-e820: 00cf9b000000ffff - 019f2e000001fffe (reserved)
+[    0.000000] last_pfn = 0xc800 max_arch_pfn = 0x1000000
+[    0.000000] NX (Execute Disable) protection: active
+[    0.000000] user-defined physical RAM map:
+[    0.000000]  user: 0000000000020000 - 0000000000040000 (usable)
+[    0.000000]  user: 0000000000100000 - 000000002c800000 (usable)
+[    0.000000] DMI not present or invalid.
+[    0.000000] last_pfn = 0x2c800 max_arch_pfn = 0x1000000
+[    0.000000] init_memory_mapping: 0000000000000000-000000002c800000
+[    0.000000] RAMDISK: 02000000 - 02c13000
+[    0.000000] ACPI: RSDP 0009fc00 00024 (v02 INTEL )
+[    0.000000] ACPI: RSDT 00017fb0 00030 (v01 INTEL           00000000      00000000)
+[    0.000000] ACPI: FACP 00013b10 000F4 (v03 INTEL           00000000      00000000)
+[    0.000000] ACPI: DSDT 00013c10010D7 (v01 Intel    CE5300 00000001 INTL 20091112)
+[    0.000000] ACPI: FACS 00017f70 00040
+[    0.000000] ACPI: APIC 00011ae0 00078 (v01 INTEL           00000000      00000000)
+[    0.000000] ACPI: HPET 00011aa0 00038 (v01 INTEL           00000000      00000000)
+[    0.000000] 0MB HIGHMEM available.
+[    0.000000] 712MB LOWMEM available.
+[    0.000000]   mapped low ram: 0 - 2c800000
+[    0.000000]   low ram: 0 - 2c800000
+[    0.000000] Zone PFN ranges:
+[    0.000000]   DMA      0x00000020 -> 0x00001000
+[    0.000000]   Normal   0x00001000 -> 0x0002c800
+[    0.000000]   HighMem  empty
+[    0.000000] Movable zone start PFN for each node
+[    0.000000] Early memory PFN ranges
+[    0.000000]     0: 0x00000020 -> 0x00000040
+[    0.000000]     0: 0x00000100 -> 0x0002c800
+[    0.000000] Using APIC driver default
+[    0.000000] ACPI: PM-Timer IO Port: 0x1008
+[    0.000000] ACPI: LAPIC (acpi_id[0x00] lapic_id[0x00] enabled)
+[    0.000000] ACPI: LAPIC (acpi_id[0x02] lapic_id[0x02] enabled)
+[    0.000000] ACPI: LAPIC (acpi_id[0x01] lapic_id[0x01] enabled)
+[    0.000000] ACPI: LAPIC (acpi_id[0x03] lapic_id[0x03] enabled)
+[    0.000000] ACPI: IOAPIC (id[0x00] address[0xfec00000] gsi_base[0])
+[    0.000000] IOAPIC[0]: apic_id 0, version 32, address 0xfec00000, GSI 0-23
+[    0.000000] ACPI: IOAPIC (id[0x01] address[0xbffff00 gsi_bae[24])
+[    0.000000] IOAPIC[1]: apic_id 1, version 32, address 0xbffff000, GSI 24-47
+[    0.000000] ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 high level)
+[    0.000000] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+[    0.000000] Using ACPI (MADT) for SMP configuration information
+[    0.000000] ACPI: HPET id: 0x8086a201 base: 0xfed00000
+[    0.000000] SMP: Allowing 4 CPUs, 0 hotplug CPUs
+[    0.000000] Allocating PCI resources starting at 2c800000 (gap: 2c800000:d3800000)
+[    0.000000] Booting paravirtualized kernel on bare hardware
+[    0.000000] setup_percpu: NR_CPUS:8 nr_cpumask_bits:8 nr_cpu_ids:4 nr_node_ids:1
+[    0.00000] PERCPU: Embedded 11 pages/cpu @ec23d000 s24576 r0 d20480 u45056
+[    0.000000] Built 1 zonelists in Zone order, mobility grouping on.  Total pages: 180624
+[    0.000000] Kernel command line: console=ttyS0,115200 ramdisk_size=16384 init=/init memmap=exactmap memmap=128K@128K memmap=711M@1M vmalloc=586M bootdev=flash errno=0 blstate=0 disknum=0 debugmsg=none
+[    0.000000] PID hash table entries: 4096 (order: 2, 16384 bytes)
+[    0.000000] Dentry cache hash table entries: 131072 (order: 7, 524288 bytes)
+[    0.000000] Inode-cache hash table entries: 65536 (order: 6, 262144 bytes)
+[    0.000000] Initializing CPU#0
+[    0.000000] allocated 1457920 bytes of page_cgroup
+[    0.000000] please try 'cgroup_disable=memory' option if you don't want memory cgroups
+[    0.000000] Initializing HighMem for node 0 (00000000:00000000)
+[    0.000000] Memory: 701316k/729088k available (3875k kernel code, 26876k reserved, 1726k data, 384k init, 0k highmem)
+[    0.000000] virtual kernel memory layout:
+[    0.000000]     fixmap  : 0xfff17000 - 0xfffff000   ( 928 kB)
+[    0.000000]     pkmap   : 0xffc00000 - 0xffe00000   (2048 kB)
+[    0.000000]     vmalloc : 0xed000000 - 0xffbfe000   ( 299 MB)
+[    0.000000]     lowmem  : 0xc0000000 - 0xec800000   ( 712 MB)
+[    0.000000]       int : 0xc1579000 - 0xc159000   ( 384 kB)
+[    0.000000]       .data : 0xc13c8f86 - 0xc1578a40   (1726 kB)
+[    0.000000]       .text : 0xc1000000 - 0xc13c8f86   (3875 kB)
+[    0.000000] Checking if this processor honours the WP bit even in supervisor mode...Ok.
+[    0.000000] SLUB: Genslabs=15, HWalign=64, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+[    0.000000] Preemptible hierarchical RCU implementation.
+[    0.000000] NR_IRQS:2304 nr_irqs:1024 16
+[    0.000000] Extended CMOS year: 2000
+[    0.000000] Console: colour dummy device 80x25
+[    0.000000] console [ttyS0] enabled
+[    0.000000] Fast TSC calibration using PIT
+[    0.004000] Detected 1200.101 MHz processor.
+[    0.000005] Calibrating delay loop (skipped), value calculated using timer frequency.. 2400.20 BogoMIPS (lpj=4800404)
+[    0.010604] pid_max: default: 32768 minimum: 301
+[    0.015300] Mount-cache hash table entries: 512
+[    0.020306] Initializing cgroup subsys cpuacct
+[    0.024743] Initializing cgroup subsys memory
+[    0.029108] Initializing cgroup subsys devices
+[    0.033542] Initializing cgroup subsys freezer
+[    0.037972] Initializing cgroup subsys blkio
+[    0.042242] Initializing cgroup subsys perf_event
+[    0.046997] Disabled fast string operations
+[    0.051178] CPU: Physical Processor ID: 0
+[    0.055178] CPU: Processor Core ID: 0
+[    0.058833] mce: CPU supports 5 MCE banks
+[    0.062844] CPU0: Thermal monitoring enabled (TM1)
+[    0.067629] using mwait in idle threads.
+[    0.072918] ACPI: Core revision 20120320
+[    0.079431] Enabling APIC mode:  Flat.  Using 2 I/O APICs
+[    0.085499] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.131165] CPU0: Intel(R) Atom(TM) CPU CE5310   @ 1.20GHz stepping 02
+[    0.243785] Performance Events: PEBS fmt0+, generic architected perfmon, Intel PMU driver.
+[    0.252044] ... version:                3
+[    0.256040] ... bit width:              40
+[    0.260116] ... generic registers:      2
+[    0.264106] ... value mask:             000000ffffffffff
+[    0.269394] ... max period:             000000007fffffff
+[    0.274683] ...@fixed-purpose events:   3
+[    0.278673] ... event mask:             0000000700000003
+[    0.307813] Booting Node   0, Processors  #1
+[    0.321868] Initializing CPU#1
+[    0.325127] Disabled fast string operations
+[    0.335807]  #2
+[    0.347367] Initializing CPU#2
+[    0.350619] Disabled fast string operations
+[    0.363801]  #3 Ok.
+[    0.375846] Initializing CPU#3
+[    0.378929] Disabled fast string operations
+[    0.385265] Brought up 4 CPUs
+[    0.388222] Total of 4 processors activated (9600.80 BogoMIPS)^
+[    0.396104] devtmpfs: initialized
+[    0.400420] xor: automatically using best checksumming function: pIII_sse
+[    0.423713]    pIII_sse  :  3336.000 MB/sec
+[    0.427879] xor: using function: pIII_sse (3336.000 MB/sec)
+[    0.433547] NET: Registered protocol family 16
+[    0.439780] ACPI: bus type pci registered
+[    0.443792] PCI: Using configuration type 1 for base access
+[    0.449358] pcimode=0x0
+[    0.452692] mtrr: your CPUs had inconsistent variable MTRR settings
+[    0.458944] mtrr: probably your BIOS does not setup all CPUs.
+[    0.464674] mtrr: corrected configuration.
+[    0.485020] bio: create slab <bio-0> at 0
+[    0.555842] raid6: int32x1    132 MB/s
+[    0.623999] raid6: int32x2    163 MB/s
+[    0.695886] raid6: int32x4    196 MB/s
+[    0.767729] raid6: int32x8    200 MB/s
+[    0.835665] raid6: mmxx1      275 MB/s
+[    0.903511] raid6: mmxx2      538 MB/s
+[    0.971480] raid6: sse1x1     225 MB/s
+[    1.039587] raid6: sse1x2     414 MB/s
+[    1.107542] raid6: sse2x1     450 MB/s
+[    1.175415] raid6: sse2x2     825 MB/s
+[    1.179141] raid6: using algorithm sse2x2 (825 MB/s)
+[    1.184279] ACPI: Added _OSI(Module Device)
+[    1.188456] ACPI: Added _OSI(Processor Device)
+[    1.192886] ACPI: Added _OSI(3.0 _SCP Extensions)
+[    1.197577] ACPI: Added _OSI(Processor Aggregator Device)
+[    1.209250] ACPI: Interpreter enabled
+[    1.212910] ACPI: (supports S0 S3 S5)
+[    1.216590] ACPI: Using IOAPIC for interrupt routing
+[    1.232279] ACPI: No dock devices found.
+[    1.236204] PCI: Ignoring host bridge windows from ACPI; if necessary, use "pci=use_crs" and report a bug
+[    1.245848] ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-fe])
+[    1.252337] PCI host bridge to bus 0000:00
+[    1.256429] pci_bus 0000:00: root bus resource [io  0x0000-0xffff]
+[    1.262590] pci_bus 0000:00: root bus resource [mem 0x00000000-0xffffffff]
+[    1.273477] pci 0000:00:01.0: PCI bridge to [bus 01-01] (subtractive decode)
+[    1.280602] pci 0000:00:1c0: PCI bridge to [bus 02-02]
+[    1.291366] pci 0000:00:1c.1: PCI bridge to [bus 03-03]
+[    1.297299]  pci0000:00: Unable to request _OSC control (_OSC support mask: 0x1e)
+[    1.317426] ACPI: PCI Interrupt Link [LSAT] (IRQs *47)
+[    1.322615] ACPI: PCI Interrupt Link [LUSB] (IRQs *46)
+[    1.327789] ACPI: PCI Interrupt Link [LGBE] (IRQs *45)
+[    1.332955] ACPI: PCI Interrupt Link [LUAR] (IRQs *38)
+[    1.338122] ACPI: PCI Interrupt Link [L3GX] (IRQs *24)
+[    1.343289] ACPI: PCI Interrupt Link [LGVT] (IRQs *25)
+[    1.348460] ACPI: PCI Interrupt Link [LEPU] (IRQs *25)
+[    1.353623] ACPI: PCI Interrupt Link [LHVE] (IRQs *25)
+[    1.358801] ACPI: PCI Interrupt Link [LAVC] (IRQs *44)
+[    1.363967] ACPI: PCI Interrupt Link [LHDR] (IRQs *44)
+[    1.369135] ACPI: PCI Interrupt Link [LMFD] (IRQs *26)
+[    1.374301] ACPI: PCI Interrupt Link [LGVD] (IRQs *26)
+[    1.379478] ACPI: PCI Interrupt Link [LCRS] (IRQs *27)
+[    1.384645] ACPI: PCI Interrupt Link [LTSP] (IRQs *28)
+[    1.389813] ACPI: PCI Interrupt Link [LTSD] (IRQs *29)
+[    1.394980] ACPI: PCI Interrupt Link [L2GX] (IRQs *42)
+[    1.400148] ACPI: PCI Interrupt Link [LDP0] (IRQs *30)
+[    1.405315] ACPI: PCI Interrupt Link [LDP1] (IRQs *31)
+[    1.410482] ACPI: PCI Interrupt Link [LAIF] (IRQs *32)
+[    1.415659] ACPI: PCI Interrupt Link [LVDC] (IRQs *33)
+[    1.420826] ACPI: PCI Interrupt Link [LDPE] (IRQs *34)
+[    1.4MNNNA% PCI Interrupt Link [LHDT] (IRQs *35)
+[    1.431160] ACPI: PCI Interrupt Link [LSEC] (IRQs *36)
+[    1.436328] ACPI: PCI Interrupt Link [LMMC] (IRQs *37)
+[    1.441495] ACPI: PCI Interrupt Link [LIDL] (IRQs *39)
+[    1.446662] ACPI: PCI Interrupt Link [LPWM] (IRQs *39)
+[    1.451838] ACPI: PCI Interrupt Link [LI2C] (IRQs *40)
+[    1.457014] ACPI: PCI Interrupt Link [LMPD] (IRQs *43)
+[    1.462309] ACPI: PCI Interrupt Link [LNKA] (IRQs *4 5 6 7 9 10 11 12 14 15)
+[    1.469497] ACPI: PCI Interrupt Link [LNKB] (IRQs *4 5 6 7 9 10 11 12 14 15)
+[    1.476677] ACPI: PCI Interrupt Link [LNKC] (IRQs *4 5 6 7 9 10 11 12 14 15)
+[    1.483859] ACPI: PCI Interrupt Link [LNKD] (IRQs *4 5 6 7 9 10 11 12 14 15)
+[    1.491491] vgaarb: device added: PCI:0000:01:02.0,decodes=io+mem,owns=none,locks=none
+[    1.499437] vgaarb: loaded
+[    1.502129] vgaarb: bridge control possible 0000:01:02.0
+[    1.507889] SCSI subsystem initialized
+[    1.512564] usbcore: registered new interface dr.verusbfs
+[    1.518272] usbcoe: registered new interface driver hub
+[    1.523740] usbcore: registered new interface driver ethub
+[    1.529365] usbcore: registered new device driver usb
+[    1.535324] PCI: Using ACPI for IRQ routing
+[    1.541057] Switching to clocksource hpet
+[    1.545310] pnp: PnP ACPI init
+[    1.548386] ACPI: bus type pnp registered
+[    1.553459] pnp: PnP ACPI: found 2 devices
+[    1.557545] ACPI: ACPI bus type pnp unregistered
+[    1.609912] pci 0000:00:01.0: PCI bridge to [bus 01-01]
+[    1.615134] pci 0000:00:01.0:   bridge window [mem 0xc0000000-0xdfffffff]
+[    1.621911] pci 0000:00:1c.0: PCI bridge to [bus 02-02]
+[    1.627126] pci 0000:00:1c.0:   bridge window [io  0x9000-0x9fff]
+[   1.633202] pci 0000:00:1c.0:   bridg window [mem 0xbfe00000-0xbfefffff]
+[    1.639970] pci 0000:00:1c.0:   bridge window [mem 0xbfc00000-0xbfcfffff 64bit pref]
+[    1.647693] pci 0000:00:1c.1: PCI bridge to [bus 03-03]
+[    1.652908] pci 0000:00:1c.1:   bridge window [io  0xa000-0xafff]
+[    1.658986] pci 0000:00:1c.1:   bridge window [mem 0xbfd00000-0xbfdfffff]
+[    1.665755] pci 0000:00:1c.1:   bridge window [mem 0xbfb00000-0xbfbfffff 64bit pref]
+[    1.673789] NET: Registered protocol family 2
+[    1.678279] IP route cache hash table entries: 32768 (order: 5, 131072 bytes)
+[    1.685868] TCP established hash table entries: 131072(order: 8, 1048576 bytes)
+[    1.694550] TCP bind hash table entries: 65536 (order: 7, 524288 bytes)
+[    1.701779] TCP: Hash tables configured (established 131072 bind 65536)
+[    1.708390] TCP: reno registered
+[    1.711621] UDP hash table entries: 512 (order: 2, 16384 bytes)
+[    1.717542] UDP-Lite hash table entries: 512 (order: 2, 16384 bytes)
+[    1.724149] NET: Registered protocol family 1
+[    1.728794] ACPI: PCI Interrupt Link [LUSB] enabled at IRQ 46
+[    1.740919] Trying to unpack rootfs image as initramfs...
+
+===== [lacuna 5,0 s @ 63,0 s] =====
+[    6.765029] Freeing initrd memory: 12364k freed
+[    6.787624] platform rtc_cmos: registered platform RTC device (no PNP device found)
+[    6.798380] microcode: CPU0 sig=0x30662, pf=0x10, revision=0x82080100
+[    6.804837] microcode: CPU1 sig=0x30662, pf=0x10, revision=0x82080100
+[    6.811272] microcode: CPU2 sig=0x30662, pf=0x10, revision=0x82080100
+[    6.817707] microcode: CPU3 sig=0x30662, pf=0x10, revision=0x82080100
+[    6.824299] microcode: Microcode Update Driver: v2.00 <tigran@aivazian.fsnet.co.uk>, Peter Oruba
+[   6.834595] HugeTLB registered 2 MB page size, pre-allocated 0 pages
+[    6.851271] VFS: Disk quotas dquot_6.5.2
+[    6.855420] Dquot-cache hash table entries: 1024 (order 0, 4096 bytes)
+[    6.864867] jffs2: version 2.2. (NAND) (SUMMARY)  .. 2001-2006 Red Hat, Inc.
+[    6.872349] fuse init (API version 7.18)
+[    6.876820] msgmni has been set to 1393
+[    6.883459] alg: No test for stdrng (krng)
+[    6.887938] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 252)
+[    6.895396] io scheduler noop registered
+[    6.899315] io scheduler deadline registered
+[    6.903593] io scheduler cfq registered (default)
+[    6.908336] intelce_gpio 0000:01:0b.1: CE5300 GPIO controller detected.
+[    6.915021] ACPI: PCI Interrupt Link [LIDL] enabled at IRQ 39
+[    6.920814] gpiochip_add: registered GPIOs 0 to 31 on device: gpio_bank0
+[    6.927762] gpiochip_add: registered GPIOs 32 to 63 on device: gpio_bank1
+[    6.934770] gpiochip_add: registered GPIOs 64 to 95 on device: gpio_bank2
+[    6.941805] gpiochip_add: registered GPIOs 96 to 127 on device: gpio_bank3
+[    6.950023] ioapic: probe of 0000:0:00.1 failed with error -22
+[    6.956291] Serial: 8250/16550 driver, 4 ports, IRQ sharing enabled
+   6.962712] serial8250: ttyS0 at I/O 0x3f8 (irq = 38) is a GEN3_serial
+[    6.969453] serial8250: ttyS1 at I/O 0x2f8 (irq = 38) is a GEN3_serial
+[    6.976425] serial8250: ttyS2 at I/O 0x3e8 (irq = 38) is a 8250
+[    6.983131] ACPI: PCI Interrupt Link [LUAR] enabled at IRQ 38
+[    6.989446] Linux agpgart interface v0.103
+[    6.995151] [drm] Initialized drm 1.1.0 20060810
+[    7.006919] brd: module loaded
+[    7.013873] loop: module loaded
+[    7.017673] ACPI: PCI Interrupt Link [LSAT] enabled at IRQ 47
+[    7.023573] ahci 0000:00:0e.0: forcing PORTS_IMPL to 0x3
+[    7.028911] ahci: SSS flag set, parallel bus scan disabled
+[    7.048888] ahci 0000:00:0e.0: AHCI 0001.0300 32 slots 2 ports 3 Gbps 0x3 impl SATA mode
+[    7.056967] ahci 0000:00:0e.0: flags: 64bit ncq sntf ilck stag pm led clo pmp pio slum part ems apst 
+[    7.106016] scsi0 : ahci
+[    7.108940] scsi1 : ahci
+[    7.111767] ata1: SATA max UDMA/133 abar m2048@0xbfffe000 port 0xbfffe100 irq 64
+[    7.119148] ata2: SATA max UDMA/133 abar m2048@0xbfffe000 port 0xbfffe180 irq 64
+[    7.128119] physmap platform flash devic: 08000000 at c0000000
+[    7.161064] physmap-flash physmap-flash.0: map_probe failed
+[    7.167590] Intel(R) SPI FLASH CONTROLLER Driver built on Aug 22 2022 @ 03:06:46
+[   7.188005] ce5xx-spi-flash 0000:01:17.0: csr iobase 0xdffe0100, iosize 0x100 , mapped to 0xed066100
+[    7.197113] ce5xx-spi-flash 0000:01:17.0: mem iobase 0xd8000000, iosize 0x4000000 , mapped to 0xed100000
+[    7.206833] ce5xx-spi-flash 0000:01:17.0: master is unqueued, this is deprecated
+[    7.214429] m25p80 spi1.0: found s25fl129p1, expected m25p80
+[    7.220085] m25p80 spi1.0: s25fl129p1 (16384 Kbytes)
+[    7.227930] e1000: Intel(R) PRO/1000 Network Driver - version 7.3.21-k8-NAPI
+[    7.234963] e1000: Copyright (c) 1999-2006 Intel Corporation.
+[    7.240831] ACPI: PCI Interrupt Link [LGBE] enabled at IRQ 45
+[    7.246707] GBE working in Real Phy Mode
+[    7.488318] ata1: SATA link down (SStatus 0 SControl 300)
+[    7.822063] ata2: SATA link down (SStatus 0 SControl 300)
+[    7.888515] Refined TSC clocksource calibration: 1199.999 MHz.
+[    7.894341] Switching to clocksource tsc
+
+===== [lacuna 5,0 s @ 69,1 s] =====
+[   12.887976] e1000 0000:01:0c.0: eth0: (PCI:33MHz:32-bit) 10:bf:48:XX:XX:XX
+[   12.894851] e1000 0000:01:0c.0: eth0: Intel(R) PRO/1000 Network Connection
+[   12.901873] e1000e: Intel(R) PRO/1000 Network Driver - 1.9.5-k
+[   12.90783] e1000:.Copyrigh(c) 1999 - 2012 Intel Corporation.
+[   12.913773] udma -  Intel (R) UDMA Driver - 1.0.0
+[   12.913777] 
+[   12.919932] udma -  Copyright (c) 2012 Intel Corperation. 
+[   12.919936] 
+[   12.928071] UDMA Network Device Driver init 
+[   12.932900] ehci_hcd: USB 2.0 'Enhanced' Host Controller (EHCI) Driver
+[   12.939521] ehci_hcd 0000:01:0d.0: EHCI Host Controller
+[   12.944995] ehci_hcd 0000:01:0d.0: new USB bus registered, assigned bus number 1
+[   12.975884] ehci_hcd 0000:01:0d.0: irq 46, io mem 0xdf810100
+[   12.991825] ehci_hcd 0000:01:0d.0: USB 0.0 started, EHCI 1.10
+[   12.997604] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002
+[   13.004375] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[   13.011576] usb usb1: Product: EHCI Host Controller
+[   13.016439] usb usb1: Manufacturer: Linux 3.4.26 ehci_hcd
+[   13.021813] usb usb1: SerialNumber: 0000:01:0d.0
+[   13.026897] hub 1-0:1.0: USB hub found
+[   13.030643] hub 1-0:1.0: 1 p.rt detected
+[   13.034997] ehci_hcd 0000:01:0d.1: EHCI Host Controller
+[   13.040425] ehci_hcd 0000:01:0d.1: new USB bus registered, assigned bus number 2
+[   13.071809] ehci_hcd 0000:01:0d.1: irq 46, io mem 0xdf820100
+[   13.087786] ehci_hcd 0000:01:0d.1: USB 0.0 started, EHCI 1.10[   13.093580] usb usb2: New USB device found, idVendor=1d6b, idProduct=0002
+[   13.100348] usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[   13.107547] usb usb2: Product: EHCI Host Controller
+[   13.112428] usb usb2: Manufacturer: Linux 3.4.26 ehci_hcd
+[   13.117812] usb usb2: SerialNumber: 0000:01:0d.1
+[   13.122879] hub 2-0:1.0: USB hub found
+[   13.126625] hub 2-0:1.0: 1 port detected
+[   13.130977] ehci_hcd 0000:01:0d.2: EHCI Host Controller
+[   13.136409] ehci_hcd 0000:01:0d.2: new USB bus registered, assigned bus number 3
+[   13.169880] ehci_hcd 0000:01:0d.2: irq 46, io mem 0xdf880100
+[   13.189840] ehci_hcd 0000:01:0d.2: USB 0.0 started, EHCI 1.10
+[   13.195605] usb usb3: New USB device found, idVendor=1d6b, idProduct=0002
+[   13.202370] usb usb3: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[   13.209569] usb usb3: Product: EHCI Host Controller
+[   13.214436] usb usb3: Manufacturer: Linux 3.4.26 ehci_hcd
+[   13.219815] usb usb3: SerialNumber: 0000:01:0d.2
+[   13.224868] hub 3-0:1.0: USB hu. found
+[   13.228612] hub 3-0:1.0: 1 port detected
+[   13.233357] usbcore: registered new interface driver cdc_acm
+[   13.238999] cdc_acm: USB Abstract Control Model driver for USB modems and ISDN adapters
+[   13.247111] usbcore: registered new interface driver usblp
+[   13.252578] Initializing USB Mass Storage driver...
+[   13.257603] usbcore: registered new interface driver usb-storage
+[   13.263587] USB Mass Storage support registered.
+[   13.268432] usbcore: registered new interface driver usbserial
+[   13.274369] usbcore: registered new interface driver usbserial_generic
+[   13.280980] USB Serial support registered for generic
+[   13.286018] usbserial: USB Serial Driver core
+[   13.290481] usbcore: registered new interface driver ftdi_sio
+[   13.296316] USB Serial support registered for FTDI USB Serial Device
+[   13.302725] ftdi_sio: v1.6.0:USB FTDI Serial Converters Driver
+[   13.308956] i8042: PNP: No PS/2 controller found. Probing ports directly.
+[   14.354634] i8042: No controller found
+[   14.358745] mousedev: PS/2 mouse device common for all mice
+[   14.364765] i2c /dev entries driver
+[   14.368476] ACPI: PCI Interrupt Link [LI2C] enabled at IRQ 40
+[   14.374907] I2C: i2c-0: PXA I2C adapter
+[   14.379327] I2C: i2c-1: PXA I2C adapter
+[   14.383744] I2C: i2c-2: PXA I2C adapter
+[   14.389469] rtc-ds1307 3-0068: rtc core: registered ds1339 as rtc0
+[   14.395706] I2C: i2c-3: PXA I2C adapter
+[   14.399713] md: linear personality registered for level -1
+[   14.405191] md: raid0 personality registered for level 0
+[   14.410484] md: raid1 personality registered for level 1
+[   14.415782] md: raid10 personality registered for level 10
+[   14.421250] md: raid6 personality registered for level 6
+[   14.426548] md: raid5 personality registered for level 5
+[   14.431844] md: raid4 personality registered for level 4
+[   14.437389] device-mapper: uevent: version 1.0.3
+[   14.442407] device-mapper: ioctl: 4.22.0-ioctl (2011-10-19) initialised: dm-devel@redhat.com
+[   14.450821] cpuidle: using governor ladder
+[   14.460360] usbcore: registered new interface driver usbhid
+[   14.465925] usbhid: USB HID core driver
+[   14.470156] input: Unspecified device as /devices/virtual/input/input0
+[   14.477043] Virtual Mouse Driver Initialized.
+[   14.481399] oprofile: using NMI interrupt.
+[   14.485732] TCP: cubic registered
+[   14.489032] Initializing XFRM netlink socket
+[   14.494050] NET: Registered protocol family 10
+[   14.499344] NET: Registered protocol family 17
+[   14.503799] NET: Registered protocol family 15
+[   14.508232] 8021q: 802.1Q VLAN Support v1.8
+[   14.512418] Registering the dns_resolver key type
+[   14.517425] Using IPI No-Shortcut mode
+[   14.521789] registered taskstats version 1
+[   14.527016] rtc-ds1307 3-0068: setting system clock to 2000-01-01 01:32:23 UTC (946690343)
+[   14.535814] Freeing unused kernel memory: 384k freed
+[   14.541249] Write protecting the kernel text: 3876k
+[   14.546250] Write protecting the kernel read-only data: 1420k
+[   14.551984] NX-protecting the kernel data: 2268k
+net.ipv4.neigh.default.gc_thresh1 = 512
+net.ipv4.neigh.default.gc_thresh2 = 2048
+net.ipv4.neigh.default.gc_thresh3 = 4096
+Loading Platform driver...
+[   15.827635] PAL driver init...
+[   15.830736] Device: CE5300 
+[   15.833521] Stepping: D0 
+Loading Etron USB driver...
+[   15.840273] etxhci_hcd_140530 0000:03:00.0: Etron xHCI Host Controller
+[   15.847419] etxhci_hcd_140530 0000:03:00.0: new USB bus registered, assigned bus number 4
+[   15.856393] etxhci_hcd_140530 0000:03:00.0: irq 17, io mem 0xbfdf8000
+[   15.863232] usb usb4: New USB device found, idVendor=1d6b, idProduct=0002
+[   15.870046] usb usb4: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[   15.877294] usb usb4: Product: Etron xHCI Host Controller
+[   15.882702] usb usb4: Manufacturer: Linux 3.4.26 etxhci_hcd_140530
+[   15.888865] usb usb4: SerialNumber: 0000:03:00.0
+[   15.894426] ethub 4-0:1.0: USB hub found
+[   15.898426] ethub 4-0:1.0: 4 ports detected
+[   15.903957] etxhci_hcd_140530 0000:03:00.0: Etron xHCI Host Controller
+[   15.912831] etxhci_hcd_140530 0000:03:00.0: new USB bus registered, assigned bus number 5
+[   15.921137] usb usb5: New USB device found, idVendor=1d6b, idProduct=0003
+[   15.927961] usb usb5: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[   15.935205] usb usb5: Product: Etron xHCI Host Controller
+[   15.940613] usb usb5: Manufacturer: Linux 3.4.26 etxhci_hgd_140530
+[   15.946780] usb usb5: SerialNumber: 0000:03:00.0
+[   15.952308] ethub 5-0:1.0: USB hub found
+[   15.956263] ethub 5-0:1.0: 4 ports detected
+Starting nasmand...
+[   16.038234] nasmand[1301]: segfault at 804039c ip 0804a5ef sp bfd5ebb0 error 4 in nasmand[8048000+5000]
+Segmentation fault
+Stabting netmand...
+[   16.328965] ADDRCONF(NETDEV_UP): eth0: link is not ready
+[   16.334268] 8021q: adding VLAN 0 to HW filter on device eth0
+netmand: Settle network: 0
+Starting lcmd...
+This Model is not support LCM!
+Initializing random number generator... done.
+Starting stormand...
+Asustor Raid Management Daemon Ver. 0.9
+raidmand: Exiting the daemon process. (0)
+Asustor Storage Management Daemon Ver. 1.3.1
+stormand: Exiting the daemon process. (0)
+Asustor Storage Management Daemon Ver. 1.3.1
+cat: can't open '/usr/builtin/share/zoneinfo/NoDstList': No such file or directory
+stormand: Reactivate 0 volumes.
+stormand: Exiting the startup process. (0)
+Starting crond...
+crond[1372]: crond: crond (busybox 1.19.3) started, log level 8
+Starting lighttpd...
+2000-01-01 01:32:25: (/asustor/branch3_5_2022_08_22/x86/source/lighttpd-1.4.29/src/plugin.c.132) Cannot load plugin mod_websocket more than once, please fix your config (we may not accept such configs in future releases 
+2000-01-01 1:32:25: (/asustor/branch3_5_2022_08_22/x86/source/lighttpd-1.4.29/src/log.c.166) server started 
+Starting ssh...
+
+===== [lacuna 4,8 s @ 77,8 s] =====
+Starting hostmand...
+Host Management Daemon. Ver. 0.8.0
+Starting emboardmand...
+[   22.674008] asleddrv module license 'ASUSTOR' taints kernel.
+[   22.679760] Disabling lock debugging due to kernel taint
+
+===== [lacuna 2,0 s @ 81,0 s] =====
+Asustor Hardware Management Daemon Ver. 3.5.0
+Starting crontab_check...
+Starting watchmand...
+/etc/init.d/rcS: line 69: /usr/bin/rsync: not found
+/etc/init.d/rcS: line 70: /usr/sbin/bios_update_util: not found
+Starting dbus-daemon...
+watchmand[1532]: Relaunching daemon [guarddogd].....
+Starting avahi-daemon...
+Send system log error! (-111)
+Asustor Storage Management Daemon Ver. 1.3.1
+
+Please press Enter to activate this console. 
+===== [lacuna 4,6 s @ 86,9 s] =====
+stormand: Reload archive disks: (0)
+stormand: Reload external disks: (0)
+
+===== [lacuna 20,2 s @ 107,1 s] =====
+Send system log error! (-111)
+Stopping avahi-daemon...
+Stopping dbus-daemon...
+Stopping watchmand...watchmand: Send signal [2] to the watchmand process with ID [1532].
+Stopping crontab_check...
+Stopping emboardmand...emboardmand: Send signal [15] to the emboardmand process with ID [1514].
+
+===== [lacuna 2,1 s @ 110,7 s] =====
+Stopping hostmand...
+===== [lacuna 2,1 s @ 112,8 s] =====
+Stopping ssh...
+Stopping lighttpd...
+Stopping crond... 
+Stopping stormand...
+Asustor Storage Management Daemon Ver. 1.3.1
+stormand: Exiting the shutdown process. (-39)
+Saving random seed... done.
+Stopping lcmd...Stopping netmand...
+netmand: Send signal [2] to the netmand process with ID [1311].
+netmand: Send signal [2] to the netmand process with ID [1318].
+
+===== [lacuna 5,1 s @ 118,2 s] =====
+killall: dhclient: no process killed
+
+===== [lacuna 2,4 s @ 120,7 s] =====
+ip: SIOCGIFFLAGS: No such device
+Stopping nasmand...
+umount: proc busy - remounted read-only
+umount: can't remount rootfs read-only
+The system is going down NOW!
+Sent SIGTERM to all processes
+Sent SIGKILL to all processes
+Requesting system poweroff
+
+===== [lacuna 3,0 s @ 125,8 s] =====
+[   69.549770] ACPI: Preparing to enter system sleep state S5
+[   69.555297] Disabling non-boot CPUs ...
+[   69.770478] Power down.
+

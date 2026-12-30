@@ -1,0 +1,6 @@
+open: 0
+baud 3000000 -> 131072 amostras em 973 ms = 136818 Sa/s, mudancas=8086, valores=0xFD:126090 0xFF:4982
+baud 1000000 -> 131072 amostras em 935 ms = 140184 Sa/s, mudancas=0, valores=0xFD:131072
+baud 500000 -> 65536 amostras em 1035 ms = 63320 Sa/s, mudancas=0, valores=0xFD:65536
+baud 230400 -> 65536 amostras em 998 ms = 65667 Sa/s, mudancas=0, valores=0xFD:65536
+baud 115200 -> 65536 amostras em 1038 ms = 63137 Sa/s, mudancas=0, valores=0xFD:65536

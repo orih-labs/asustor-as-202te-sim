@@ -1,0 +1,13 @@
+FT_Open: 0 handle=2628074954080
+SetBaudRate(3000000): 0
+SetUSBParameters: 0
+SetTimeouts: 0
+SetLatencyTimer(1): 0
+SetBitMode(mask=0x01, mode=ASYNC=1): 0
+FT_Write(0xFF): 0 written=1
+FT_Purge: 0
+FT_GetBitMode: r=0 val=0xFD
+read 262144 samples in 1258 ms
+  pin=0xFD : 262144
+reset bitmode: 0
+close: 0

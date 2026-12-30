@@ -1,0 +1,3 @@
+baud 6000000 (r=7): 196608 amostras em 1211 ms = 161951 Sa/s | hi=196608 | mudancas=0
+baud 12000000 (r=7): 176128 amostras em 1230 ms = 143193 Sa/s | hi=176128 | mudancas=0
+baud 3000000 (r=0): 86016 amostras em 1211 ms = 71029 Sa/s | hi=86016 | mudancas=0

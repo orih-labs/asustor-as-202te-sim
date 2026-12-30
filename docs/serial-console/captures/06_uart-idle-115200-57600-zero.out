@@ -1,0 +1,11 @@
+﻿idle 115200 baud: 0 bytes
+idle 57600 baud: 0 bytes
+ftd2xx.dll (System32): True
+python: C:\Users\<user>\AppData\Local\Microsoft\WindowsApps\python.exe
+py: C:\Users\<user>\AppData\Local\Microsoft\WindowsApps\py.exe
+
+Name       Length
+----       ------
+ftd2xx.dll 808568
+
+
