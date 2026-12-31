@@ -49,7 +49,8 @@ param(
   [int]$Pol = -1,            # -1 = auto (1 = inverted, 0 = normal)
   [uint32]$SampleBaud = 800000,  # bit-bang sampling rate; 800000 is the tested default (some rates give non-uniform sampling)
   [string]$SessionLog = '',
-  [string]$ComSerial = ''    # optional: FT232 serial number (empty = device 0)
+  [string]$ComSerial = '',   # optional: FT232 serial number (empty = device 0)
+  [string]$PokeText = 'x'    # poke mode: character(s) sent each second (printable = echoed by RedBoot)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -394,12 +395,22 @@ switch ($Mode) {
     $deadline = $Seconds
     $sent = 0
     while ($sw.Elapsed.TotalSeconds -lt $deadline) {
-      $frame = [AsInUart.InUart]::TxFrame([char]13, 7, $IdleRaw)
-      [AsInUart.InUart]::Tx($h, $frame)
-      $sent++
+      foreach ($pch in $PokeText.ToCharArray()) {
+        $frame = [AsInUart.InUart]::TxFrame($pch, 7, $IdleRaw)
+        [AsInUart.InUart]::Tx($h, $frame)
+        $sent++
+        Start-Sleep -Milliseconds 5
+      }
       [AsInUart.InUart]::Sample($h, 1000, $idx, $lvl, [ref]$total, [ref]$prev)
     }
     [AsInUart.InUart]::Close($h)
+    if ($OutBase -ne 'none') {
+      $sb = New-Object System.Text.StringBuilder
+      [void]$sb.AppendLine('index,level')
+      for ($i = 0; $i -lt $idx.Count; $i++) { [void]$sb.AppendLine("$($idx[$i]),$($lvl[$i])") }
+      Set-Content -Path "$OutBase.raw.csv" -Value $sb.ToString() -Encoding ASCII
+      "raw: $OutBase.raw.csv ($($idx.Count) transitions)"
+    }
     $rate = $total * 1000.0 / [Math]::Max(1, $sw.ElapsedMilliseconds)
     "POKE: $sent CRs enviados (IdleRaw=$IdleRaw) | transicoes=$($idx.Count) | taxa $([math]::Round($rate)) Sa/s"
     $ia = $idx.ToArray(); $la = $lvl.ToArray()

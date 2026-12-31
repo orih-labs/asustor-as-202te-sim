@@ -107,10 +107,13 @@ visible and confirmed:
   - `CapXon 1000µF 6.3V` electrolytic capacitor.
 - **Near the processor (directly above the SoC heatsink, below/left of the
   mid `2R2` inductor)**:
-  - **black horizontal 4-pin male header (`④`)** — **serial console
-    (`ttyS0`)**, 115200 8N1 inverted (idle LOW, 3.3 V TTL); board TX→adapter
-    RX and GND confirmed, 4th pin (likely 3.3 V / NC) must NOT be connected
-    to adapter VCC. Physical pin order still pending.
+    - **black horizontal 4-pin male header (`④`)** — **serial console
+    (`ttyS0`)**, **CONFIRMED**: 115200 8N1 **normal polarity** (start bit low,
+    idle 3.3 V TTL), full boot decodes at 100%. Pin order (counted from the RAM
+    side toward the front): **1=RX, 2=GND, 3=TX, 4=VCC (~3.3 V — do not
+    connect)**. Verified wiring: adapter RX↔pin 3, adapter TX↔pin 1, GND↔pin 2.
+    Interactive terminal: `scripts/uart-terminal.ps1` (plain COM4 115200 8N1);
+    raw captures: `scripts/inverted-uart.ps1` (FT232 bit-bang, software decode).
 - **Centre**: silver finned **SoC heatsink (`⑦`)** (Intel Atom CE5310 under
   it) with two white plastic push-pin standoffs on the diagonal corners.
 - **Left side**: **4× Samsung `K4B2G1646Q` DDR3-1600** chips (`⑧`, 1 GB
@@ -126,12 +129,16 @@ visible and confirmed:
     just below the `CapXon 180µF 25V` capacitor;
   - **two vertical 2-column rows of large solder pads** (below `CON8`) —
     likely back-side connector pins;
-  - **brown/reddish 4-pin right-angle header (`⑩`)** — lower-right edge,
-    likely fan or debug header (unconfirmed).
+    - **brown/reddish 4-pin right-angle header (`⑩`)** — lower-right edge,
+    **CONFIRMED: fan header** (user-verified on the board). Likely wired to the
+    **LM63 fan controller** (I2C bus 2 @ `0x4c`) seen in the boot log/ADM RE;
+    pin functions (GND/+12V/tach/PWM order) still to be measured — CAREFUL:
+    the fan rail may carry 12 V.
 - **Lower-right of heatsink**: **`EtronTech EJ188H`** USB 3.0 xHCI IC
   (`⑨`, `1b6f:7052` at `03:00.0`).
-- **Bottom-centre**: one long black slot (`⑪`, proprietary riser / SATA
-  backplane / PCIe-style edge connector) — purpose unconfirmed.
+- **Bottom-centre**: one long black slot (`⑪`) — **CONFIRMED: interconnect to
+  the 2-bay drive backplane (rear panel)** (user-verified). Matches the 2x SATA
+  ports of AHCI `0000:00:0e.0` plus drive power.
 - **Bottom edge I/O (`⑫`, left→right)**: **RJ45 Gigabit LAN** (rectangular
   shielded housing — protruding grey material visible in the photo is tape,
   not part of the connector), **HDMI**, **USB 3.0 Type-A**, **DC / Audio**
