@@ -32,7 +32,7 @@
 #>
 param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet('capture', 'send', 'terminal')]
+  [ValidateSet('capture', 'send', 'terminal', 'poke')]
   [string]$Mode,
 
   [Parameter(Position = 1)]
@@ -317,6 +317,42 @@ switch ($Mode) {
       $text = [AsInUart.InUart]::DecodeAuto($ia, $la, $rate, [ref]$stats)
     }
     "REPLY ($stats):"
+    if ($text.Length -gt 0) { $text } else { '(no data received)' }
+  }
+
+  'poke' {
+    # poke the console during boot: send CR every ~1 s while sampling the board
+    # TX line. Uses a single TX polarity ($IdleRaw). WARNING: do NOT poke with a
+    # polarity that holds the line LOW on a normal-polarity board RX -- that is a
+    # UART BREAK, which the Linux kernel treats as Magic SysRq (some SysRq
+    # commands are destructive: b/o/e/i/u).
+    $h = [AsInUart.InUart]::Open($ComSerial)
+    if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed (COM busy?)" }
+    [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
+    $idx = New-Object 'System.Collections.Generic.List[int]'
+    $lvl = New-Object 'System.Collections.Generic.List[byte]'
+    $total = [long]0; $prev = -1
+    [AsInUart.InUart]::Sample($h, 400, $idx, $lvl, [ref]$total, [ref]$prev)
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $deadline = $Seconds
+    $sent = 0
+    while ($sw.Elapsed.TotalSeconds -lt $deadline) {
+      $frame = [AsInUart.InUart]::TxFrame([char]13, 7, $IdleRaw)
+      [AsInUart.InUart]::Tx($h, $frame)
+      $sent++
+      [AsInUart.InUart]::Sample($h, 1000, $idx, $lvl, [ref]$total, [ref]$prev)
+    }
+    [AsInUart.InUart]::Close($h)
+    $rate = $total * 1000.0 / [Math]::Max(1, $sw.ElapsedMilliseconds)
+    "POKE: $sent CRs enviados (IdleRaw=$IdleRaw) | transicoes=$($idx.Count) | taxa $([math]::Round($rate)) Sa/s"
+    $ia = $idx.ToArray(); $la = $lvl.ToArray()
+    $stats = ''
+    if ($K -gt 0 -and $Pol -ge 0) {
+      $text = [AsInUart.InUart]::DecodeFixed($ia, $la, $rate, $K, $Pol, [ref]$stats)
+    } else {
+      $text = [AsInUart.InUart]::DecodeAuto($ia, $la, $rate, [ref]$stats)
+    }
+    "DECODED ($stats):"
     if ($text.Length -gt 0) { $text } else { '(no data received)' }
   }
 
