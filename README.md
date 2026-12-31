@@ -49,6 +49,9 @@ as mine, so I decided to try it myself. What do I have to lose?
 - `docs/board-pinout.svg` — photo-matched schematic board pin/connector map
   (serial header, fan candidate, unidentified header cluster, long slot,
   bottom-edge I/O; not to scale).
+- `docs/RECOVERY-RUNBOOK.md` — SPI-NOR recovery runbook built from the
+  verified dump (CEFDK shell commands + external programmer option); the gate
+  before any real flash write.
 - `docs/KERNEL-CONFIG-CHECKLIST.md` — bootstrap/modern-kernel config
   checklist derived from the official ASUSTOR `linux-3.4.26-i386.config`
   (`asgpl`): what stage-1 carries, what Alpine provides, what still needs
