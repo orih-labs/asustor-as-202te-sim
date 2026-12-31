@@ -57,9 +57,8 @@ as mine, so I decided to try it myself. What do I have to lose?
   boot/service graph, hardware controllers (SATA/e1000/USB/SPI/I2C/GPIO/
   fan/LED/buzzer), storage/volumes/shared memory, web/auth, update/recovery
   and Alpine driver gap analysis.
-- `docs/serial-console/` — decoded serial console (`ttyS0`): **UART 115200 8N1,
-  polarity depends on the header connection point (normal or inverted — auto
-  detected by the tool)**, full boot logs (CEFDK/BIOS v0.28, RedBoot 1.0023,
+- `docs/serial-console/` - decoded serial console (`ttyS0`): **UART 115200 8N1,
+  normal polarity**, full boot logs (CEFDK/BIOS v0.28, RedBoot 1.0023,
   Linux 3.4.26, ADM 3.5.9.RWM1, root console), methodology (`METHODOLOGY.md`),
   sanitized raw captures, and `NEXT-STEPS.md` for the read-only flash dump.
 - `sim/tools/fwimg.py` — parse/verify/build/sidecar for ASUSTOR ADM `.img`.
