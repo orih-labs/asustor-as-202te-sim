@@ -29,3 +29,6 @@ third_party/
 scripts/sessao.txt
 sessao.txt
 session.txt
+
+# local-only dumps/firmware/artifacts (proprietary + device identifiers; never commit)
+local-runs/
