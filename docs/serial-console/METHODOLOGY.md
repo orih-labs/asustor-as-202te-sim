@@ -160,5 +160,69 @@ This led to tool v2.
 
 ### 8.5 Open items
 - Map the physical position of each connection point on the header (silkscreen/pin order).
-- Confirm sending (`send`/`terminal`) against the ttyS0 getty — the first test without a
-  response coincided with the degraded-signal phase.
+- ~~Confirm sending (`send`/`terminal`) against the ttyS0 getty~~ → solved with
+  `uart-terminal.ps1` (see §8.6); real interaction happens during boot (CEFDK/RedBoot).
+
+### 8.6 The bit-bang TX is 2x SLOW — and the plain-UART terminal solution (`uart-terminal.ps1`)
+
+Symptom: in the interactive shell, typed letters reached the board garbled
+(the echo came back as `.` — non-ASCII bytes).
+
+**Echo test (definitive):** we sent `x` (0x78) via poke every 1 s and captured the
+return CSV. The board echoed **0xF6/0xFE** — exactly what a 115200 receiver reads from
+a waveform transmitted at **half speed (~57600)**. Conclusion: in the FT232R async
+bit-bang mode, the **write path runs at ~half the configured sampling rate** — so the
+software TX (7 samples/bit) goes out 2x slow. (Software RX is unaffected: sampling and
+decoding remain correct.)
+
+**Solution adopted:** at the **normal-polarity** connection point the console is a plain
+UART — the tool **`uart-terminal.ps1`** talks through the **COM4 at 115200 8N1 via the
+VCP driver (FT232 hardware UART)**: TX with correct timing, RX decoded by hardware.
+Field-validated: clean echo in the CEFDK shell, immediate typing.
+
+`inverted-uart.ps1` remains the tool for the **inverted** point and for raw captures
+(CSV + software decoding). Fixing the bit-bang TX (3/4-sample bits via Bresenham) is a
+future improvement, in case transmitting through the inverted point is ever needed.
+
+## 9. The CEFDK/BIOS shell — command inventory (from `help`)
+
+`uart-terminal.ps1` + reboot + Enter at the CEFDK prompt lands in the **CEFDK/BIOS
+shell** (prompt `shell>`, ASUSTOR BIOS v0.28). The `help` output lists the commands
+below (verbatim inventory committed as evidence).
+
+### 9.1 Read-only / inspection (safe)
+- `help`, `exit` — stop the shell (returns to the auto-boot flow... note: exiting the
+  shell does not reboot; the auto script was already bypassed — reboot to get back to ADM).
+- `mmap` — system memory map.
+- `mfh` — manage/inspect the Master Flash Header (no args → usage).
+- `spi_flash` — SPI flash auxiliary shell (no args → usage; `rd` reads to RAM).
+- `md5` / `sha` — checksum helpers (great to verify dumps).
+- `ord2` / `ord4` — memory read (2/4 bytes).
+- `pci2/pci4`, `port2/port4`, `iosf`, `mdio`, `i2c` — bus/register inspection.
+- `lspci`, `strap`, `mmap`, `svmem` (SV memory test), `ata-map`, `gpio`, `as_sata`,
+  `cache`, `8051` — inspection/diagnostic tools.
+
+### 9.2 Load & boot (read-only w.r.t. flash — THE opportunity)
+- **`ymodem`** — *receive a file over serial using YMODEM* → we can upload data to RAM
+  (e.g., a custom kernel/initramfs) through the console itself, without touching flash.
+- **`ramdisk`** — set ramdisk start address and length.
+- **`bootlinux "<kernel cmd line>"`** — boot Linux from flash with a CUSTOM kernel
+  command line. Combined with `ymodem` + `ramdisk`, this opens a path to boot a custom
+  kernel/initramfs **without writing anything to flash** (fully reversible: a reboot
+  returns to the stock flow).
+- `bootata`, `bootflash`, `bootkernel` — boot paths from ATA/flash.
+- `script` — switch the automatic shell script on/off.
+
+### 9.3 DANGEROUS (never run without a verified backup/plan)
+- `spi_flash` write/erase subcommands, `mfh` write/erase subcommands,
+  `fconfig -i`-style reinitialization, `settings` writes, `8051` firmware updates,
+  `as_sata` low-level ops, `cache` manipulation.
+
+### 9.4 Next steps (dump plan, read-only)
+1. Explore usages: run `spi_flash`, `mfh`, `md5`, `sha`, `ord2` with no arguments to get
+   their usage screens (safe).
+2. Small validation dump: read a small region and echo it back over the console.
+3. Priority regions (unique data, small): MFH at 0x80000, autoscript, sysparam,
+   8051 FW, fconfig/RedBoot area. Kernel (`0x170aae`, ~2.6 MB) and initramfs
+   (`0x3ed1de`, ~12.6 MB) are already inside the official `X64_G1_3.5.9.RWM1.img`
+   (downloadable) — verify by checksum instead of dumping.
