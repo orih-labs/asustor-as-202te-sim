@@ -390,7 +390,7 @@
     <circle cx="569" cy="300" r="10.5" fill="#b06d00" stroke="#fff" stroke-width="1.5"/>
     <text x="569" y="304">5</text>
 
-    <!-- 6: CON8 (2x2 pads) & vertical 2-col pad rows -->
+    <!-- 6: CON8 [marker 6] (2x2 pads) & vertical 2-col pad rows -->
     <circle cx="569" cy="442" r="10.5" fill="#b06d00" stroke="#fff" stroke-width="1.5"/>
     <text x="569" y="446">6</text>
 
@@ -443,7 +443,7 @@
   <!-- Card 2: Front-panel connectors (1 & 5 white) + J1 -->
   <g>
     <rect x="620" y="248" width="664" height="86" rx="8" fill="#f4fbf6" stroke="#0b7a37" stroke-width="1.6"/>
-    <text x="640" y="272" font-size="14" font-weight="700" fill="#0b7a37">①⑤ Front-panel connectors (separate boards) &amp; J1</text>
+    <text x="640" y="272" font-size="14" font-weight="700" fill="#0b7a37">①⑤ Front-panel connectors (separate boards) &amp; J1 - markers 1, 5</text>
     <line x1="640" y1="281" x2="1264" y2="281" stroke="#b2f2bb"/>
     <text x="640" y="300" font-size="12" fill="#212529"><tspan font-weight="700" fill="#0b7a37">①</tspan> <tspan font-weight="700">Gold-finger edge connector</tspan> (top-right tab): connects to the <tspan font-weight="700">front panel board</tspan>.</text>
     <text x="640" y="317" font-size="12" fill="#212529"><tspan font-weight="700" fill="#0b7a37">⑤</tspan> <tspan font-weight="700">White 2×4 (8 pins)</tspan>: connects to the <tspan font-weight="700">front-panel LEDs</tspan> (different board from ①).</text>
@@ -453,7 +453,7 @@
   <!-- Card 3: Core components -->
   <g>
     <rect x="620" y="346" width="664" height="176" rx="8" fill="#ffffff" stroke="#ced4da" stroke-width="1.5"/>
-    <text x="640" y="372" font-size="14" font-weight="700" fill="#182026">Core components identified in the photo</text>
+    <text x="640" y="372" font-size="14" font-weight="700" fill="#182026">Core components identified in the photo (markers 2, 3, 7, 8, 9)</text>
     <line x1="640" y1="382" x2="1264" y2="382" stroke="#dee2e6"/>
     <text x="640" y="406" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#0b7a37">⑦</tspan> <tspan font-weight="700">SoC heatsink</tspan>: Intel Atom CE5310 @ 1.20 GHz (4 threads, stepping D0, Evansport).</text>
     <text x="640" y="428" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#0b7a37">⑧</tspan> <tspan font-weight="700">RAM</tspan>: 4× Samsung <tspan font-family="Consolas, monospace">K4B2G1646Q</tspan> (DDR3-1600, 1 GB total) in two angled pairs.</text>
@@ -466,18 +466,18 @@
   <!-- Card 4: Unconfirmed / to measure -->
   <g>
     <rect x="620" y="536" width="664" height="162" rx="8" fill="#fff9db" stroke="#e6a700" stroke-width="1.5"/>
-    <text x="640" y="562" font-size="14" font-weight="700" fill="#8a5a00">Connectors and features to confirm (measure / inspect underside)</text>
+    <rect x="620" y="536" width="664" height="162" rx="8" fill="#fff9db" stroke="#e6a700" stroke-width="1.5"/>
+    <text x="640" y="562" font-size="14" font-weight="700" fill="#8a5a00">Connectors to confirm - markers 6, 10, 11</text>
     <line x1="640" y1="572" x2="1264" y2="572" stroke="#ffe066"/>
-    <text x="640" y="598" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">⑥</tspan> <tspan font-weight="700">CON8 (2×2 pads) + dual vertical solder pad rows</tspan>: likely back-side connector pins.</text>
-    <text x="640" y="624" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">⑩</tspan> <tspan font-weight="700">Brown/reddish right-edge header (4 pins)</tspan>: likely fan or debug header.</text>
-    <text x="640" y="650" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">⑪</tspan> <tspan font-weight="700">Long black slot (bottom center)</tspan>: likely proprietary riser/SATA backplane or PCIe slot.</text>
-    <text x="640" y="680" font-size="11.5" fill="#6c757d">Note: SATA AHCI (0000:00:0e.0) and SPI flash S25FL129P1 (16 MiB) are not visible here.</text>
-  </g>
+    <text x="640" y="598" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">[6]</tspan> <tspan font-weight="700">CON8 (2x2 pads) + dual pad rows</tspan>: back-side connector pins?</text>
+    <text x="640" y="624" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">[10]</tspan> <tspan font-weight="700">Brown right-edge header (4 pins)</tspan>: likely fan (PWM/tach) or debug UART.</text>
+    <text x="640" y="650" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">[11]</tspan> <tspan font-weight="700">Long black slot (bottom center)</tspan>: drive backplane (2x SATA + power)?</text>
+    <text x="640" y="676" font-size="11.5" fill="#6c757d">[11] alt: PCIe/riser slot (matches AHCI 0000:00:0e.0, 2 ports). Test: CEFDK shell / measure PWM-tach.</text>
 
   <!-- Card 5: Bottom I/O & Legend -->
   <g>
     <rect x="620" y="712" width="664" height="148" rx="8" fill="#f1f3f5" stroke="#adb5bd" stroke-width="1.5"/>
-    <text x="640" y="738" font-size="14" font-weight="700" fill="#182026">⑫ Rear I/O ports (bottom edge) and legend</text>
+    <text x="640" y="738" font-size="14" font-weight="700" fill="#182026">⑫ Rear I/O ports (bottom edge) and legend - marker 12</text>
     <line x1="640" y1="748" x2="1264" y2="748" stroke="#dee2e6"/>
     <text x="640" y="772" font-size="12.5" fill="#212529">Left → right: <tspan font-weight="700">RJ45 Gigabit</tspan> (e1000 <tspan font-family="Consolas, monospace">8086:2e6e</tspan>) · <tspan font-weight="700">HDMI</tspan> · <tspan font-weight="700">USB 3.0</tspan> · <tspan font-weight="700">DC / Audio</tspan>.</text>
 
