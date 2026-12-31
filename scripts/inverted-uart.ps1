@@ -242,12 +242,11 @@ public static class InUart {
   // so the terminal loop never reprocesses the whole history. If the last frame is
   // incomplete (stop bit beyond the end of data), it is left pending (nextPos = its
   // start edge) and retried when more samples arrive.
-  public static string DecodeFrom(int[] idx, byte[] lvl, double rate, double k, int pol, int fromPos, double lastStart, out int nextPos, out double newLastStart, out string stats) {
+  public static string DecodeFrom(int[] idx, byte[] lvl, double rate, double k, int pol, int fromPos, long total, double lastStart, out int nextPos, out double newLastStart, out string stats) {
     int nv = 0, good = 0, ferr = 0;
     var starts = new List<int>(); var bytes = new List<byte>();
     int n = idx.Length; int p = Math.Max(0, fromPos);
     byte startLvl = pol == 1 ? (byte)1 : (byte)0;
-    int lastEdge = n > 0 ? idx[n - 1] : 0;
     while (p < n) {
       if (lvl[p] != startLvl) { p++; continue; }
       int t0 = idx[p]; int q = p; int acc = 0;
@@ -258,7 +257,11 @@ public static class InUart {
         if (bitOne) acc |= (1 << j);
       }
       int sStop = (int)Math.Round(t0 + 9.5 * k);
-      if (sStop > lastEdge) { nextPos = p; break; }   // frame may still complete -> retry later
+      // a frame is complete once its stop-bit sampling point lies within the
+      // RECEIVED samples (total) -- a clean frame ends without any further
+      // transition (stop -> idle is the same level), so idx[n-1] is NOT a
+      // valid boundary; using it held every keystroke pending until the next
+      if (sStop >= total) { nextPos = p; break; }
       while (q < n - 1 && idx[q + 1] <= sStop) q++;
       bool stopOk = pol == 1 ? lvl[q] == 0 : lvl[q] == 1;
       if (stopOk) { nv++; byte b = (byte)acc; if (Good(b)) good++; starts.Add(t0); bytes.Add(b); }
@@ -453,7 +456,7 @@ switch ($Mode) {
           } else {
             $stats = ''
             $nextPos = 0; $newLast = 0.0
-            $text = [AsInUart.InUart]::DecodeFrom($ia, $la, $rate, $kk, $pp, $scanPos, $lastStart, [ref]$nextPos, [ref]$newLast, [ref]$stats)
+            $text = [AsInUart.InUart]::DecodeFrom($ia, $la, $rate, $kk, $pp, $scanPos, $total, $lastStart, [ref]$nextPos, [ref]$newLast, [ref]$stats)
             $scanPos = $nextPos; $lastStart = $newLast
             if ($text.Length -gt 0) {
               [Console]::Write($text)
