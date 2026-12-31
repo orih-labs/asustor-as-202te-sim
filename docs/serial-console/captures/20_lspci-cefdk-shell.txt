@@ -1,0 +1,75 @@
+# CEFDK shell `lspci` output — AS-202TE (session 2, console ttyS0)
+
+Collected from the CEFDK/BIOS shell via the serial console
+(`scripts/uart-terminal.ps1`), 2026-12-31. Public firmware enumeration
+data (VID:DID only; no serials). Read alongside
+`docs/serial-console/captures/18_...out` (Linux boot) and the PCI tree in
+`docs/ADM-REVERSE-ENGINEERING.md`.
+
+```
+shell> lspci
+BB:DD:FF  VID :DID   DevClass  IRQ  Device Type
+--------  ----:----  --------  ---  -------------------------------
+00:00:00  8086:0C40  06:00:00  00   Host-PCI Bridge
+00:00:01  8086:2E58  08:00:20  00   IO(x) APIC
+00:00:02  8086:2E52  08:80:00  00   System Peripheral
+00:01:00  8086:0700  06:04:01  00   PCI-PCI Bridge
+00:0E:00  8086:0C80  01:01:8A  04   IDE Controller
+00:1C:00  8086:0899  06:04:00  04   PCI-PCI Bridge
+00:1C:01  8086:089A  06:04:00  04   PCI-PCI Bridge
+00:1E:00  8086:070C  00:00:00  FF   PUnit
+00:1F:00  8086:8119  06:01:00  00   PCI-ISA Bridge
+01:02:00  8086:089B  03:00:00  04   VGA-compatible Controller
+01:03:00  8086:2E5C  04:80:00  04   Multimedia Device
+01:04:00  8086:2E5D  04:80:00  04   Multimedia Device
+01:06:00  8086:2E5F  04:01:00  04   Audio Device
+01:06:01  8086:2E5F  04:01:00  04   Audio Device
+01:06:02  8086:2E60  04:01:00  04   Audio Device
+01:08:00  8086:2E61  03:80:00  04   Display Controller
+01:08:01  8086:2E62  03:80:00  04   Display Controller
+01:08:02  8086:2E63  04:80:00  04   Multimedia Device
+01:09:00  8086:2E64  10:10:00  04   Entertainment Encrypt/Decrypt
+01:0A:00  8086:2E65  FF:00:00  00   Expansion Bus controller
+01:0B:00  8086:2E66  07:00:03  04   UART Controller
+01:0B:01  8086:2E67  FF:00:00  04   GPIO controller
+01:0B:02  8086:2E68  FF:00:00  04   I2C controller
+01:0B:03  8086:2E69  07:05:00  04   Smart Card Controller
+01:0B:04  8086:2E6A  FF:00:00  04   SPI-MASTER
+01:0B:05  8086:2E6B  04:80:00  04   Multimedia Device
+01:0B:06  8086:089F  FF:00:00  04   PWM controller
+01:0B:07  8086:2E6D  FF:00:00  04   DFX controller
+01:0C:00  8086:2E6E  02:00:00  04   Ethernet Controller
+01:0C:01  8086:2E6F  FF:00:00  04   IEEE1588 and Clock Recovery
+01:0D:00  192E:0101  0C:03:20  04   USB Controller (EHCI)
+01:0D:01  192E:0101  0C:03:20  04   USB Controller (EHCI)
+01:0D:02  192E:0101  0C:03:20  04   USB Controller (EHCI)
+01:10:00  8086:0702  10:10:00  00   Entertainment Encrypt/Decrypt
+01:11:00  8086:0703  0B:40:00  04   GVSPARC Transcoder
+01:12:00  8086:0704  04:80:00  04   Multimedia Device
+01:14:00  8086:0705  04:80:00  04   Multimedia Device
+01:15:00  8086:0707  FF:00:00  04   DAA-SPI
+01:16:00  8086:070A  03:80:00  04   Display Controller
+01:17:00  8086:08A0  05:01:00  00   SPI-SLAVE
+01:18:00  8086:089E  04:80:00  04   Multimedia Device
+01:19:00  8086:089D  0B:40:00  04   GVSPARC Decoder
+01:1A:00  8086:089C  04:80:00  04   Multimedia Device
+01:1B:00  8086:070B  08:05:01  04   SDIO Controller
+03:00:00  1B6F:7052  0C:03:30  04   (unknown)
+```
+
+## Analysis (relevant to board-pinout marker 11)
+
+- **Bus 02 (behind root port `00:1C:00`) is empty** — matches the Linux boot log
+  (`00:1c.0: PCI bridge to [bus 02-02]` with nothing behind it).
+- The only active device behind a root port is the **EtronTech EJ188 USB 3.0 xHCI**
+  (`1b6f:7052`, bus 03, behind `00:1C:01`) — onboard, next to the long slot
+  (marker 11).
+- **Marker 11 verdict (conditional):** if this `lspci` was taken with the NAS fully
+  assembled (rear panel connected), the long slot does **not** carry an active
+  PCIe device → custom passive interconnect (2x SATA + power to the drive
+  backplane). The empty root port `00:1C:00` then represents an unused PCIe x1
+  lane pair available on the SoC (useful for a custom bootstrap).
+- `00:0E:00` = the SoC SATA/AHCI controller (2 ports, drives reach it through the
+  backplane).
+- Bonus: `01:1B:00` SDIO controller on the SoC — no obvious SD slot on the board,
+  recorded for completeness.
