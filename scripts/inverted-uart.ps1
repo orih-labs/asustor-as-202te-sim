@@ -9,8 +9,8 @@
   (idle = LOW, start bit = HIGH). The FT232 normal UART mode cannot decode
   it, so this script:
     - RX: samples the RXD pin in bit-bang mode at 800 kbaud (~807.5 kSa/s
-          uniformly) and decodes in software (k ~6.90 samples/bit, inverted,
-          8N1).
+          uniformly) and decodes in software (k ~6.90 samples/bit, 8N1,
+          INVERTED by default; use -RxIdleRaw 1 for normal-polarity RX).
     - TX: writes a precomputed buffer to TXD (D0); in async bit-bang each
           written byte leaves as 1 sample at the sampling clock, so
           1 character = 10 bits x 7 samples = 70 bytes.
@@ -24,6 +24,8 @@
   .\inverted-uart.ps1 capture 300 boot1
   .\inverted-uart.ps1 send -Text "`r" -WaitAfter 3
   .\inverted-uart.ps1 terminal
+  .\inverted-uart.ps1 capture 30 rxtest -RxIdleRaw 1   # normal-polarity RX probe
+  .\inverted-uart.ps1 terminal -IdleRaw 1              # normal-polarity TX
 #>
 param(
   [Parameter(Mandatory = $true, Position = 0)]
@@ -38,7 +40,8 @@ param(
 
   [string]$Text = "`r`n",
   [double]$WaitAfter = 3,
-  [byte]$IdleRaw = 0,        # raw level for logic 1 (idle/stop). 0 = inverted (default)
+  [byte]$IdleRaw = 0,        # TX raw level for logic 1 (idle/stop). 0 = inverted (default), 1 = normal
+  [byte]$RxIdleRaw = 0,      # RX raw level for logic 1 (idle/stop). 0 = inverted (default), 1 = normal
   [double]$K = 0,            # samples/bit; 0 = auto-calibrate (capture) / 6.90 (others)
   [string]$SessionLog = '',
   [string]$ComSerial = ''    # optional: FT232 serial (empty = device 0)
@@ -46,7 +49,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if (-not ('AsInUart3.InUart' -as [type])) {
+if (-not ('AsInUart4.InUart' -as [type])) {
   Add-Type -TypeDefinition @'
 using System;
 using System.Text;
@@ -55,7 +58,7 @@ using System.Diagnostics;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-namespace AsInUart3 {
+namespace AsInUart4 {
 public static class InUart {
   [DllImport("ftd2xx.dll")] public static extern int FT_Open(int deviceNumber, out IntPtr handle);
   [DllImport("ftd2xx.dll", CharSet = CharSet.Ansi)] public static extern int FT_OpenEx([MarshalAs(UnmanagedType.LPStr)] string pArg1, uint flags, out IntPtr handle);
@@ -176,20 +179,21 @@ public static class InUart {
            b == 37 || b == 38 || b == 124 || b == 64 || b == 94 || b == 126 || b == 96;
   }
 
-  static void Scan(int[] idx, byte[] lvl, double k, out int nv, out int good, out int ferr, out List<int> starts, out List<byte> bytes) {
+  static void Scan(int[] idx, byte[] lvl, double k, int rxIdleRaw, out int nv, out int good, out int ferr, out List<int> starts, out List<byte> bytes) {
     nv = 0; good = 0; ferr = 0; starts = new List<int>(); bytes = new List<byte>();
     int n = idx.Length; int p = 0;
+    int startRaw = 1 - rxIdleRaw;
     while (p < n) {
-      if (lvl[p] != 1) { p++; continue; }        // raw rising edge = logical start bit (inverted)
+      if (lvl[p] != startRaw) { p++; continue; }  // transition to start level
       int t0 = idx[p]; int q = p; int acc = 0;
       for (int j = 0; j < 8; j++) {
         int s = (int)Math.Round(t0 + (1.5 + j) * k);
         while (q < n - 1 && idx[q + 1] <= s) q++;
-        if (lvl[q] == 0) acc |= (1 << j);        // logic 1 = raw 0
+        if (lvl[q] == rxIdleRaw) acc |= (1 << j); // logic 1 = idle raw level
       }
       int sStop = (int)Math.Round(t0 + 9.5 * k);
       while (q < n - 1 && idx[q + 1] <= sStop) q++;
-      if (lvl[q] == 0) {                          // logical stop 1 = raw 0
+      if (lvl[q] == rxIdleRaw) {                  // logical stop 1 = idle raw level
         nv++; byte b = (byte)acc; if (Good(b)) good++;
         starts.Add(t0); bytes.Add(b);
       } else ferr++;
@@ -216,11 +220,11 @@ public static class InUart {
     return txt.ToString();
   }
 
-  public static string DecodeAll(int[] idx, byte[] lvl, double rate, out string stats) {
+  public static string DecodeAll(int[] idx, byte[] lvl, double rate, int rxIdleRaw, out string stats) {
     double bestK = 0, bestScore = -1; int bestNv = 0, bestGood = 0, bestFerr = 0;
     int nv, good, ferr; List<int> st; List<byte> by;
     for (double k = 6.5; k <= 7.4; k += 0.01) {
-      Scan(idx, lvl, k, out nv, out good, out ferr, out st, out by);
+      Scan(idx, lvl, k, rxIdleRaw, out nv, out good, out ferr, out st, out by);
       if (nv < 20) continue;
       double score = 100.0 * good / nv;
       if (score > bestScore || (score == bestScore && nv > bestNv)) {
@@ -229,16 +233,16 @@ public static class InUart {
     }
     if (bestK <= 0) { stats = "no valid frames"; return ""; }
     List<int> starts; List<byte> bytes;
-    Scan(idx, lvl, bestK, out nv, out good, out ferr, out starts, out bytes);
+    Scan(idx, lvl, bestK, rxIdleRaw, out nv, out good, out ferr, out starts, out bytes);
     string text = BuildText(starts, bytes, rate, out nv, out good);
     stats = "k=" + bestK.ToString("F2") + " (~" + (rate / bestK).ToString("F0") + " baud) | frames=" + nv +
             " readable=" + good + " (" + (100.0 * good / Math.Max(1, nv)).ToString("F1") + "%) errors=" + ferr;
     return text;
   }
 
-  public static string DecodeFixed(int[] idx, byte[] lvl, double k, double rate, out string stats) {
+  public static string DecodeFixed(int[] idx, byte[] lvl, double k, double rate, int rxIdleRaw, out string stats) {
     int nv, good, ferr; List<int> starts; List<byte> bytes;
-    Scan(idx, lvl, k, out nv, out good, out ferr, out starts, out bytes);
+    Scan(idx, lvl, k, rxIdleRaw, out nv, out good, out ferr, out starts, out bytes);
     string text = BuildText(starts, bytes, rate, out nv, out good);
     stats = "k=" + k.ToString("F2") + " (~" + (rate / k).ToString("F0") + " baud) | frames=" + nv +
             " readable=" + good + " (" + (100.0 * good / Math.Max(1, nv)).ToString("F1") + "%) errors=" + ferr;
@@ -251,16 +255,16 @@ public static class InUart {
 
 function OpenUart {
   try {
-    $h = [AsInUart3.InUart]::Open($ComSerial)
+    $h = [AsInUart4.InUart]::Open($ComSerial)
   } catch [System.DllNotFoundException] {
     throw "ftd2xx.dll not found (install FTDI D2XX driver or copy ftd2xx.dll to System32/SysWOW64 matching PowerShell bitness: $([Environment]::Is64BitProcess))"
   } catch [System.BadImageFormatException] {
     throw "ftd2xx.dll bitness mismatch (PowerShell Is64BitProcess=$([Environment]::Is64BitProcess)); use the matching ftd2xx.dll"
   }
   if ($h -eq [IntPtr]::Zero) {
-    $code = [AsInUart3.InUart]::LastError
-    $msg = "FT_Open failed: " + [AsInUart3.InUart]::DescribeError($code)
-    $msg += "`n" + [AsInUart3.InUart]::DeviceList()
+    $code = [AsInUart4.InUart]::LastError
+    $msg = "FT_Open failed: " + [AsInUart4.InUart]::DescribeError($code)
+    $msg += "`n" + [AsInUart4.InUart]::DeviceList()
     $msg += "`nhints: close PuTTY/any app using COM4; unplug/replug the FT232; try -ComSerial <serial>; check Device Manager port; do not run under a different bitness than the D2XX DLL"
     throw $msg
   }
@@ -270,15 +274,15 @@ function OpenUart {
 function Get-Capture {
   param($Seconds, $IdleRaw)
   $h = OpenUart
-  $r = [AsInUart3.InUart]::Config($h, 800000, $IdleRaw)
+  $r = [AsInUart4.InUart]::Config($h, 800000, $IdleRaw)
   $idx = New-Object 'System.Collections.Generic.List[int]'
   $lvl = New-Object 'System.Collections.Generic.List[byte]'
   $total = [long]0; $prev = -1
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
-  [AsInUart3.InUart]::Sample($h, [int]($Seconds * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
+  [AsInUart4.InUart]::Sample($h, [int]($Seconds * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
   $sw.Stop()
-  [AsInUart3.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
-  [AsInUart3.InUart]::Close($h) | Out-Null
+  [AsInUart4.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
+  [AsInUart4.InUart]::Close($h) | Out-Null
   [pscustomobject]@{
     Idx = $idx; Lvl = $lvl; Total = $total
     Rate = ($total * 1000.0 / [Math]::Max(1, $sw.ElapsedMilliseconds))
@@ -305,10 +309,10 @@ switch ($Mode) {
     $ia = $cap.Idx.ToArray(); $la = $cap.Lvl.ToArray()
     if ($K -gt 0) {
       $stats = ''
-      $text = [AsInUart3.InUart]::DecodeFixed($ia, $la, $K, $cap.Rate, [ref]$stats)
+      $text = [AsInUart4.InUart]::DecodeFixed($ia, $la, $K, $cap.Rate, $RxIdleRaw, [ref]$stats)
     } else {
       $stats = ''
-      $text = [AsInUart3.InUart]::DecodeAll($ia, $la, $cap.Rate, [ref]$stats)
+      $text = [AsInUart4.InUart]::DecodeAll($ia, $la, $cap.Rate, $RxIdleRaw, [ref]$stats)
     }
     "DECODED: $stats"
     if ($OutBase -ne 'none' -and $text.Length -gt 0) {
@@ -321,32 +325,32 @@ switch ($Mode) {
 
   'send' {
     $h = OpenUart
-    [AsInUart3.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
+    [AsInUart4.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
     $idx = New-Object 'System.Collections.Generic.List[int]'
     $lvl = New-Object 'System.Collections.Generic.List[byte]'
     $total = [long]0; $prev = -1
-    [AsInUart3.InUart]::Sample($h, 400, $idx, $lvl, [ref]$total, [ref]$prev)   # baseline / drain FIFO
+    [AsInUart4.InUart]::Sample($h, 400, $idx, $lvl, [ref]$total, [ref]$prev)   # baseline / drain FIFO
     foreach ($ch in $Text.ToCharArray()) {
-      $frame = [AsInUart3.InUart]::TxFrame($ch, 7, $IdleRaw)
-      [AsInUart3.InUart]::Tx($h, $frame)
+      $frame = [AsInUart4.InUart]::TxFrame($ch, 7, $IdleRaw)
+      [AsInUart4.InUart]::Tx($h, $frame)
       Start-Sleep -Milliseconds 2
     }
     "sent: '$($Text -replace "`r", '\r' -replace "`n", '\n')' ($($Text.Length) chars) - waiting $WaitAfter s..."
-    [AsInUart3.InUart]::Sample($h, [int]($WaitAfter * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
-    [AsInUart3.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
-    [AsInUart3.InUart]::Close($h) | Out-Null
+    [AsInUart4.InUart]::Sample($h, [int]($WaitAfter * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
+    [AsInUart4.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
+    [AsInUart4.InUart]::Close($h) | Out-Null
     $ia = $idx.ToArray(); $la = $lvl.ToArray()
     $rate = $total * 1000.0 / [Math]::Max(1, [double]$WaitAfter * 1000 + 400)
     $kk = if ($K -gt 0) { $K } else { 6.90 }
     $stats = ''
-    $text = [AsInUart3.InUart]::DecodeFixed($ia, $la, $kk, $rate, [ref]$stats)
+    $text = [AsInUart4.InUart]::DecodeFixed($ia, $la, $kk, $rate, $RxIdleRaw, [ref]$stats)
     "REPLY ($stats):"
     if ($text.Length -gt 0) { $text } else { '(no data received)' }
   }
 
   'terminal' {
     $h = OpenUart
-    [AsInUart3.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
+    [AsInUart4.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
     $idx = New-Object 'System.Collections.Generic.List[int]'
     $lvl = New-Object 'System.Collections.Generic.List[byte]'
     $total = [long]0; $prev = -1
@@ -360,12 +364,12 @@ switch ($Mode) {
     "tips: Enter sends CR | common characters are sent as keystrokes | this script never writes to flash."
     try {
       while ($true) {
-        [AsInUart3.InUart]::Sample($h, 20, $idx, $lvl, [ref]$total, [ref]$prev)
+        [AsInUart4.InUart]::Sample($h, 20, $idx, $lvl, [ref]$total, [ref]$prev)
         if ($idx.Count -gt 0 -and $total -gt 0) {
           $rate = $total * 1000.0 / $swAll.ElapsedMilliseconds
           $ia = $idx.ToArray(); $la = $lvl.ToArray()
           $stats = ''
-          $text = [AsInUart3.InUart]::DecodeFixed($ia, $la, $kk, $rate, [ref]$stats)
+          $text = [AsInUart4.InUart]::DecodeFixed($ia, $la, $kk, $rate, $RxIdleRaw, [ref]$stats)
           if ($text.Length -gt $lastLen) {
             $new = $text.Substring($lastLen)
             [Console]::Write($new)
@@ -381,16 +385,16 @@ switch ($Mode) {
           elseif ($key.Key -eq [System.ConsoleKey]::Backspace) { $ch = [char]8 }
           elseif ($key.KeyChar -ne [char]0) { $ch = $key.KeyChar }
           if ($ch -ne [char]0) {
-            $frame = [AsInUart3.InUart]::TxFrame($ch, 7, $IdleRaw)
-            [AsInUart3.InUart]::Tx($h, $frame)
+            $frame = [AsInUart4.InUart]::TxFrame($ch, 7, $IdleRaw)
+            [AsInUart4.InUart]::Tx($h, $frame)
             [void]$logSb.Append("<TX:$([int]$ch)>")
             Start-Sleep -Milliseconds 2
           }
         }
       }
     } finally {
-      [AsInUart3.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
-      [AsInUart3.InUart]::Close($h) | Out-Null
+      [AsInUart4.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
+      [AsInUart4.InUart]::Close($h) | Out-Null
       [Console]::TreatControlCAsInput = $false
       ""
       "session closed. $($logSb.Length) chars in log."
