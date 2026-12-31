@@ -58,6 +58,9 @@ using System.Runtime.InteropServices;
 namespace AsInUart {
 public static class InUart {
   [DllImport("ftd2xx.dll")] public static extern int FT_Open(int deviceNumber, out IntPtr handle);
+  [DllImport("ftd2xx.dll", CharSet = CharSet.Ansi)] public static extern int FT_OpenEx([MarshalAs(UnmanagedType.LPStr)] string pArg1, uint flags, out IntPtr handle);
+  [DllImport("ftd2xx.dll")] public static extern uint FT_CreateDeviceInfoList(out uint lpdwNumDevs);
+  [DllImport("ftd2xx.dll", CharSet = CharSet.Ansi)] public static extern uint FT_GetDeviceInfoDetail(uint dwIndex, out uint lpdwFlags, out uint lpdwType, out uint lpdwID, out uint lpdwLocId, byte[] lpccSerialNumber, byte[] lpccDescription, out IntPtr lpftHandle);
   [DllImport("ftd2xx.dll")] public static extern int FT_Close(IntPtr handle);
   [DllImport("ftd2xx.dll")] public static extern int FT_SetBaudRate(IntPtr handle, uint baud);
   [DllImport("ftd2xx.dll")] public static extern int FT_SetBitMode(IntPtr handle, byte mask, byte mode);
@@ -67,13 +70,60 @@ public static class InUart {
   [DllImport("ftd2xx.dll")] public static extern int FT_SetTimeouts(IntPtr handle, uint readTimeout, uint writeTimeout);
   [DllImport("ftd2xx.dll")] public static extern int FT_SetLatencyTimer(IntPtr handle, byte timer);
 
-  public static IntPtr Open() {
+  public static int LastError = 0;
+
+  public static string DescribeError(int code) {
+    switch (code) {
+      case 0: return "0 (FT_OK)";
+      case 1: return "1 (FT_INVALID_HANDLE)";
+      case 2: return "2 (FT_DEVICE_NOT_FOUND) - no FTDI device / driver not bound";
+      case 3: return "3 (FT_DEVICE_NOT_OPENED) - device busy (COM4 held by PuTTY/other app?) or driver conflict";
+      case 4: return "4 (FT_IO_ERROR)";
+      case 5: return "5 (FT_INSUFFICIENT_RESOURCES)";
+      case 6: return "6 (FT_INVALID_PARAMETER)";
+      case 7: return "7 (FT_INVALID_BAUD_RATE)";
+      case 10: return "10 (FT_FAILED_TO_WRITE_DEVICE)";
+      case 16: return "16 (FT_INVALID_ARGS)";
+      case 17: return "17 (FT_NOT_SUPPORTED) - wrong driver (VCP-only?) or device not FT232R";
+      default: return code.ToString() + " (FT_STATUS)";
+    }
+  }
+
+  public static string DeviceList() {
+    uint n = 0;
+    uint st = FT_CreateDeviceInfoList(out n);
+    if (st != 0) return "FTDI device list failed: " + st;
+    StringBuilder sb = new StringBuilder();
+    sb.Append("FTDI devices visible to D2XX: " + n);
+    for (uint i = 0; i < n; i++) {
+      uint flags, type, id, loc;
+      IntPtr hnd;
+      byte[] ser = new byte[64];
+      byte[] desc = new byte[64];
+      st = FT_GetDeviceInfoDetail(i, out flags, out type, out id, out loc, ser, desc, out hnd);
+      if (st != 0) { sb.Append("\n  [" + i + "] info failed (" + st + ")"); continue; }
+      string s = Encoding.ASCII.GetString(ser);
+      string d = Encoding.ASCII.GetString(desc);
+      int zs = s.IndexOf('\0'); if (zs >= 0) s = s.Substring(0, zs);
+      int zd = d.IndexOf('\0'); if (zd >= 0) d = d.Substring(0, zd);
+      sb.Append("\n  [" + i + "] serial='" + s + "' desc='" + d + "' type=" + type + " locId=0x" + loc.ToString("X8"));
+    }
+    return sb.ToString();
+  }
+
+  public static IntPtr Open(string serial) {
     IntPtr h;
-    if (FT_Open(0, out h) != 0) return IntPtr.Zero;
+    int rc;
+    if (!string.IsNullOrEmpty(serial)) rc = FT_OpenEx(serial, 1, out h); // FT_OPEN_BY_SERIAL_NUMBER
+    else rc = FT_Open(0, out h);
+    LastError = rc;
+    if (rc != 0) return IntPtr.Zero;
     FT_SetTimeouts(h, 20, 20);
     FT_SetLatencyTimer(h, 1);
     return h;
   }
+
+  public static IntPtr Open() { return Open(""); }
 
   public static int Config(IntPtr h, uint baud, byte idleRaw) {
     FT_SetBitMode(h, 0x00, 0x00);              // reset -> UART
@@ -197,10 +247,27 @@ public static class InUart {
 '@ | Out-Null
 }
 
+function OpenUart {
+  try {
+    $h = [AsInUart.InUart]::Open($ComSerial)
+  } catch [System.DllNotFoundException] {
+    throw "ftd2xx.dll not found (install FTDI D2XX driver or copy ftd2xx.dll to System32/SysWOW64 matching PowerShell bitness: $([Environment]::Is64BitProcess))"
+  } catch [System.BadImageFormatException] {
+    throw "ftd2xx.dll bitness mismatch (PowerShell Is64BitProcess=$([Environment]::Is64BitProcess)); use the matching ftd2xx.dll"
+  }
+  if ($h -eq [IntPtr]::Zero) {
+    $code = [AsInUart.InUart]::LastError
+    $msg = "FT_Open failed: " + [AsInUart.InUart]::DescribeError($code)
+    $msg += "`n" + [AsInUart.InUart]::DeviceList()
+    $msg += "`nhints: close PuTTY/any app using COM4; unplug/replug the FT232; try -ComSerial <serial>; check Device Manager port; do not run under a different bitness than the D2XX DLL"
+    throw $msg
+  }
+  return $h
+}
+
 function Get-Capture {
   param($Seconds, $IdleRaw)
-  $h = [AsInUart.InUart]::Open()
-  if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed (COM4 busy? ftd2xx driver missing?)" }
+  $h = OpenUart
   $r = [AsInUart.InUart]::Config($h, 800000, $IdleRaw)
   $idx = New-Object 'System.Collections.Generic.List[int]'
   $lvl = New-Object 'System.Collections.Generic.List[byte]'
@@ -251,8 +318,7 @@ switch ($Mode) {
   }
 
   'send' {
-    $h = [AsInUart.InUart]::Open()
-    if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed" }
+    $h = OpenUart
     [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
     $idx = New-Object 'System.Collections.Generic.List[int]'
     $lvl = New-Object 'System.Collections.Generic.List[byte]'
@@ -277,8 +343,7 @@ switch ($Mode) {
   }
 
   'terminal' {
-    $h = [AsInUart.InUart]::Open()
-    if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed (COM4 busy?)" }
+    $h = OpenUart
     [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
     $idx = New-Object 'System.Collections.Generic.List[int]'
     $lvl = New-Object 'System.Collections.Generic.List[byte]'
