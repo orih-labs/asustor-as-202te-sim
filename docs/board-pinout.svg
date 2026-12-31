@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <!--
   SPDX-License-Identifier: GPL-2.0-or-later
   ASUSTOR AS-202TE — Motherboard MB.AS-30XT.V1.5 (P/N: 0801-L0401001-150)
@@ -160,6 +160,12 @@
     <rect x="344" y="343" width="3.5" height="3.5" fill="#e9ecef" stroke="#495057" stroke-width="0.6"/>
     <rect x="352" y="343" width="3.5" height="3.5" fill="#e9ecef" stroke="#495057" stroke-width="0.6"/>
     <rect x="360" y="343" width="3.5" height="3.5" fill="#e9ecef" stroke="#495057" stroke-width="0.6"/>
+    <!-- CONFIRMED pin order (from RAM side toward the front): 1=RX, 2=GND, 3=TX, 4=VCC -->
+    <text x="337.75" y="363" font-size="6" text-anchor="middle" fill="#212529" font-family="Consolas, monospace">1</text>
+    <text x="345.75" y="363" font-size="6" text-anchor="middle" fill="#212529" font-family="Consolas, monospace">2</text>
+    <text x="353.75" y="363" font-size="6" text-anchor="middle" fill="#212529" font-family="Consolas, monospace">3</text>
+    <text x="361.75" y="363" font-size="6" text-anchor="middle" fill="#212529" font-family="Consolas, monospace">4</text>
+    <text x="327" y="372" font-size="6.4" fill="#182026" font-weight="600">1 RX | 2 GND | 3 TX | 4 VCC</text>
   </g>
 
   <!-- ==================== ELECTROLYTIC CAPACITORS (CapXon) ==================== -->
@@ -428,9 +434,9 @@
     <text x="640" y="128" font-size="14" font-weight="700" fill="#0b7a37">④ 4-pin black header near processor (UART ttyS0)</text>
     <line x1="640" y1="138" x2="1264" y2="138" stroke="#dee2e6"/>
     <text x="640" y="160" font-size="12.5" fill="#212529">• Location: directly above the SoC heatsink, below/left of the <tspan font-weight="700">2R2</tspan> inductor.</text>
-    <text x="640" y="182" font-size="12.5" fill="#212529">• Confirmed signal: <tspan font-weight="700">115200 8N1 inverted</tspan> (idle LOW, start bit HIGH, 3.3 V TTL).</text>
-    <text x="640" y="204" font-size="12.5" fill="#c92a2a">• 4th pin (likely 3.3 V / NC): <tspan font-weight="700">DO NOT CONNECT adapter VCC</tspan>.</text>
-    <text x="640" y="222" font-size="11" fill="#6c757d">Physical pin order still pending (board TX→adapter RX and GND confirmed).</text>
+    <text x="640" y="182" font-size="12.5" fill="#212529">• Confirmed signal: <tspan font-weight="700">115200 8N1 NORMAL polarity</tspan> (start bit LOW, idle 3.3 V TTL) - full boot decodes at 100%.</text>
+    <text x="640" y="204" font-size="12.5" fill="#c92a2a">• Pin 4 = VCC (~3.3 V): <tspan font-weight="700">DO NOT CONNECT adapter VCC</tspan>.</text>
+    <text x="640" y="222" font-size="11" fill="#6c757d">Pin order CONFIRMED (from RAM side toward the front): 1=RX, 2=GND, 3=TX, 4=VCC (~3.3 V - do not connect). Wiring: adapter RX-pn3, adapter TX-pn1, GND-pn2. </text>
   </g>
 
   <!-- Card 2: Front-panel connectors (1 & 5 white) + J1 -->
