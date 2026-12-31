@@ -63,6 +63,7 @@ try {
       $ch = [char]0
       if ($key.Key -eq [System.ConsoleKey]::Enter) { $ch = [char]13 }
       elseif ($key.Key -eq [System.ConsoleKey]::Backspace) { $ch = [char]8 }
+      elseif (($key.Modifiers -band [System.ConsoleModifiers]::Control) -and $key.Key -eq [System.ConsoleKey]::T) { $ch = [char]3 }  # Ctrl+T = send 0x03 (abort pending line, like real Ctrl+C)
       elseif ($key.KeyChar -ne [char]0) { $ch = $key.KeyChar }
       if ($ch -ne [char]0) {
         $sp.Write([string]$ch)
@@ -72,6 +73,8 @@ try {
     Start-Sleep -Milliseconds 5
   }
 } finally {
+  # leave the remote shell clean: abort any pending input line (e.g. PS2 "> ")
+  try { $sp.Write([string][char]3); Start-Sleep -Milliseconds 150; $sp.Write([string][char]13) } catch { }
   $sp.Close()
   [Console]::TreatControlCAsInput = $false
   ""
