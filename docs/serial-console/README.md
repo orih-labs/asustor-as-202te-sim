@@ -6,12 +6,9 @@ through COM4 (FTDI FT232 USB-serial adapter) on this PC.
 ## What was discovered
 
 - The board console is **UART 115200 8N1, no flow control**.
-- **The header has two connection points that carry the same console with different
-  polarities** (likely before/after an inverting stage on the trace):
-  - **Point A (session 1): INVERTED signal** — start bit = high, logical 1 = low,
-    inter-frame "idle" low;
-  - **Point B (session 2): NORMAL signal** — start bit = low, logical 1 = high,
-    idle = 3.3 V.
+- The console is **UART 115200 8N1, normal polarity** (start bit = low, logical 1 =
+  high, idle = 3.3 V). An earlier session decoded it as "inverted", which was later
+  attributed to a likely wiring mistake (see `METHODOLOGY.md` §8.3).
 - At rest **all pins (except GND) sit at ~3.3 V** — a multimeter cannot tell TX from RX.
   The TX identifier is the **boot data burst** (see `METHODOLOGY.md` §8).
 - That is why the FT232's normal UART mode shows only garbage at the inverted point

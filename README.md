@@ -1,4 +1,4 @@
-# ASUSTOR AS-202TE — reverse engineering & pre-flash simulator
+﻿# ASUSTOR AS-202TE — reverse engineering & pre-flash simulator
 
 Research workspace for reviving an ASUSTOR AS-202TE (Intel Atom CE5315
 "Evansport", 1 GB RAM, 16 MB SPI boot flash, ADM 3.5.9.RWM1, EOL since

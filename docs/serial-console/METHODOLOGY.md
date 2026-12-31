@@ -133,21 +133,31 @@ Since the board's RX pin (an input) floats high and TX also rests at 3.3 V, a mu
   5.0 s — the `bootflash` phase, etc.) ⇒ **this pin is the board TX**. An RX pin (input,
   floating) would stay silent.
 
-### 8.3 Finding: the same console at TWO points, with different polarities
-| Connection point | Console polarity | Evidence |
+### 8.3 The session-1 "inverted" finding (later reinterpreted)
+
+| Session | Wiring state | Decode |
 |---|---|---|
-| Session 1 (reference) | **INVERTED** (start bit = high; logical 1 = low) | inverted decoding: 33,902 frames, 99.96% readable |
-| Session 2 (re-wired) | **NORMAL** (start bit = low; logical 1 = high) | normal decoding: 48,068 frames, **100.0%** readable |
+| Session 1 | **likely miswired** (user's own assessment afterwards; wiring not recorded) | inverted decoding: 33,902 frames, 99.96% readable |
+| Session 2 | verified crossover: adapter RX ↔ pin 3 (board TX), adapter TX ↔ pin 1 (board RX), GND ↔ pin 2 | normal decoding: 48,068 frames, **100.0%** readable |
 
-I.e., the header has two points delivering the same ttyS0 console — likely before/after
-an inverting stage (buffer/transistor) on the trace. The decoded text is identical on
-both (same boot, same gaps).
+The session-1 captures decoded the full console with INVERTED polarity. At the time this
+led to a "two connection points with different polarities" hypothesis (console tapped
+before/after an inverting stage). **That hypothesis is now withdrawn**: the user assessed
+that the session-1 wiring was wrong, and the verified session-2 wiring decodes NORMAL at
+100%. The session-1 inverted records (`captures/01..18_*.out`, `boot-log-3.5.9.RWM1.txt`)
+remain as historical evidence of the debugging path — the boot log content itself is
+still valid (same console, same text).
 
-**Session-2 diagnostic detail:** the first capture with the re-wired setup decoded poorly
-(39.5%, wrong k) because the decoder only tested the inverted polarity. Offline re-analysis
-of the `.raw.csv` showed clean pulses (multiples of ~7 samples) and the **normal** decoding
-at 100% on valid frames (~19% of frames lost to framing errors from USB sample drops).
-This led to tool v2.
+If an inverted console signal ever reappears on **verified** wiring, revisit this: it
+would indicate a second (inverted) tap of the console trace (the SoC exposes ttyS0/1/2,
+and a buffer/transistor stage is plausible). Until then, the canonical facts are the
+session-2 ones: pin 3 = board TX, normal polarity; pin 1 = board RX; crossover wiring.
+
+**Session-2 diagnostic detail (kept for the record):** the first capture with the re-wired
+setup decoded poorly (39.5%, wrong k) because the decoder only tested the inverted polarity.
+Offline re-analysis of the `.raw.csv` showed clean pulses (multiples of ~7 samples) and the
+**normal** decoding at 100% on valid frames (~19% of frames lost to framing errors from USB
+sample drops). This led to tool v2.
 
 ### 8.4 Tool v2 (`inverted-uart.ps1`)
 - **Auto polarity detection** (tests inverted and normal, picks the best score);
@@ -175,12 +185,10 @@ Verified wiring: adapter RX ↔ pin 3 (board TX), adapter TX ↔ pin 1 (board RX
 GND ↔ pin 2. A multimeter cannot tell pin 1 from pin 3 at rest (both ~3.3 V);
 the identifier is the boot data burst (§8.2).
 
-**Open question (two-polarity finding):** session 1 (inverted decode) and session 2
-(normal decode) used different wiring. If both sessions had the adapter RX on pin 3,
-the polarity difference needs another explanation (level/contention); if session 1 had
-the adapter RX on pin 1, then pin 1 carries a console OUTPUT too (second UART or a
-buffered/inverted tap of the console trace — the SoC exposes ttyS0/1/2). To be
-resolved by recording which physical pin carried the adapter RX in each session.
+**Open question (resolved as likely miswiring):** the session-1 "inverted polarity"
+finding is now attributed to the (unrecorded, likely wrong) session-1 wiring — see §8.3.
+Session-2 facts are canonical: pin 3 = board TX (console, NORMAL polarity), pin 1 =
+board RX. If an inverted console signal ever reappears on verified wiring, revisit §8.3.
 
 ### 8.6 The bit-bang TX is 2x SLOW — and the plain-UART terminal solution (`uart-terminal.ps1`)
 
