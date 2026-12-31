@@ -57,10 +57,11 @@ as mine, so I decided to try it myself. What do I have to lose?
   boot/service graph, hardware controllers (SATA/e1000/USB/SPI/I2C/GPIO/
   fan/LED/buzzer), storage/volumes/shared memory, web/auth, update/recovery
   and Alpine driver gap analysis.
-- `docs/serial-console/` — decoded serial console (`ttyS0`): **UART 115200 8N1
-  with inverted polarity**, full boot log (CEFDK/BIOS v0.28, RedBoot 1.0023,
-  Linux 3.4.26, ADM 3.5.9.RWM1, root console), methodology, sanitized raw
-  captures, and `NEXT-STEPS.md` for the read-only flash dump.
+- `docs/serial-console/` — decoded serial console (`ttyS0`): **UART 115200 8N1,
+  polarity depends on the header connection point (normal or inverted — auto
+  detected by the tool)**, full boot logs (CEFDK/BIOS v0.28, RedBoot 1.0023,
+  Linux 3.4.26, ADM 3.5.9.RWM1, root console), methodology (`METHODOLOGY.md`),
+  sanitized raw captures, and `NEXT-STEPS.md` for the read-only flash dump.
 - `sim/tools/fwimg.py` — parse/verify/build/sidecar for ASUSTOR ADM `.img`.
 - `sim/tools/mfhtool.py` — raw CEFDK Master Flash Header parser/builder/
   verifier/re-signer (4 copies at flash 0x80000, 0x14 header, 32-byte entries,
@@ -82,7 +83,8 @@ as mine, so I decided to try it myself. What do I have to lose?
 - `sim/mtdmock/fakemtd.c` — freestanding i386 `LD_PRELOAD` shim for
   `MEMGETINFO`/`MEMERASE` on top of a regular fake flash file.
 - `scripts/inverted-uart.ps1` — Windows PowerShell tool to capture/send on the
-  inverted console via FT232 bit-bang (800 kbaud, software 8N1 decode/encode).
+  console via FT232 bit-bang (800 kbaud, software 8N1 decode/encode, auto
+  polarity detection for the normal/inverted header connection points).
 - `scripts/install_tooling.sh` — fetches `qemu-user` + `proot` into
   `sim/tools/` without root.
 - `scripts/prepare_sysroot.sh` — rebuilds `sim/sysroot` from the official

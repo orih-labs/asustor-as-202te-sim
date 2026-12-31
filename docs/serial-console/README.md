@@ -1,89 +1,87 @@
-# Asustor AS-202TE — inverted serial console
+# ASUSTOR AS-202TE — serial console (auto polarity detection)
 
-Findings and tool for accessing the serial console (`ttyS0`) of the Asustor
-AS-202TE through COM4 (FTDI FT232 USB-serial adapter) on this PC.
+Findings and tooling to access the serial console (ttyS0) of the Asustor AS-202TE
+through COM4 (FTDI FT232 USB-serial adapter) on this PC.
 
 ## What was discovered
 
-- The board console is **UART 115200 8N1, no flow control**, with **INVERTED
-  polarity** relative to standard TTL: the line idles **LOW**, the start bit is
-  **HIGH**, and logic 1 is LOW.
-- For that reason the FT232 normal UART mode (and any serial terminal) shows
-  only garbage at any baud rate: the hardware receiver expects a high idle.
+- The board console is **UART 115200 8N1, no flow control**.
+- **The header has two connection points that carry the same console with different
+  polarities** (likely before/after an inverting stage on the trace):
+  - **Point A (session 1): INVERTED signal** — start bit = high, logical 1 = low,
+    inter-frame "idle" low;
+  - **Point B (session 2): NORMAL signal** — start bit = low, logical 1 = high,
+    idle = 3.3 V.
+- At rest **all pins (except GND) sit at ~3.3 V** — a multimeter cannot tell TX from RX.
+  The TX identifier is the **boot data burst** (see `METHODOLOGY.md` §8).
+- That is why the FT232's normal UART mode shows only garbage at the inverted point
+  (and a regular terminal only works when wired at the normal point).
 - The decoded signal starts with the Linux kernel log:
-  `[    0.000000] Initializing cgroup subsys cpuset ...` — confirming it is
-  the console.
-- Wiring used (probably already correct): adapter **RX -> board TX pin**,
-  adapter **GND -> board GND** (3 wires; VCC not connected).
-  Likely cause of inversion: the header passes through an inverting
-  buffer/transceiver, or it is RS-232 (multimeter measured idle ~0 V = inverted
-  TTL; negative voltage = RS-232).
+  `[    0.000000] Initializing cgroup subsys cpuset ...` → confirms it is the console.
+- Wiring: adapter **RX → board TX pin**, adapter **GND → board GND** (3 wires; VCC not
+  connected). Tool v2 detects the polarity automatically.
 
-## Observed boot flow (summary; full log in `boot-log-3.5.9.RWM1.txt`)
+## Boot flow observed (summary; full log in `boot-log-3.5.9.RWM1.txt` / `boot2.decoded.txt`)
 
-1. **CEFDK/BIOS v0.28** (Intel Consumer Electronics Firmware Development Kit,
-   build 04/08/13), Atom CE5310 @1.2 GHz (4 threads), 1 GB DDR3-1600, SPI-NOR
-   boot (16 MB, S25FL129P1). Messages `Press 'Enter' within 2 seconds...` /
-   `Hit a key to start the shell...` -> there is an interactive shell before
-   the OS.
-2. **RedBoot 1.0023** (Platform: Intel Evansport I386, AS-3XX series) with a
-   `shell>` shell and commands `spi_flash rd` / `bootflash`. The auto script
-   reads kernel (flash `0x170aae`, ~2.6 MB) and initramfs (flash `0x3ed1de`,
-   ~12.6 MB) from SPI flash.
+1. **CEFDK/BIOS v0.28** (Intel Consumer Electronics Firmware Dev Kit, build 04/08/13),
+   Atom CE5310 @1.2 GHz (4 threads), 1 GB DDR3-1600, boots from SPI-NOR (16 MB, S25FL129P1).
+   Messages `Press 'Enter' within 2 seconds...` / `Hit a key to start the shell...`
+   → there is an interactive shell before the OS.
+2. **RedBoot 1.0023** (Platform: Intel Evansport I386, AS-3XX series) with a `shell>`
+   prompt and `spi_flash rd` / `bootflash` commands. The auto script loads the kernel
+   (base 0x200000, ~2.6 MB) and initramfs (base 0x2000000, ~12.6 MB) from SPI flash.
 3. **Linux 3.4.26** (build 22/08/2022, ADM 3.5.9.RWM1), cmdline:
    `console=ttyS0,115200 ramdisk_size=16384 init=/init memmap=exactmap memmap=128K@128K memmap=711M@1M vmalloc=586M bootdev=flash ...`
-   (the boot log shows `console=ttyS0,115200` and the full line).
-4. ADM services start and the console shows
-   `Please press Enter to activate this console.`
-   -> interactive BusyBox shell on ttyS0.
+4. ADM services come up and the console prints `Please press Enter to activate this
+   console.` → interactive busybox shell on ttyS0.
 
-Firmware in flash confirmed: **ADM 3.5.9.RWM1** (last official version for
-this model; ADM 3.5 line EOL on 2022-09-01 — no newer firmware exists).
+Firmware on flash confirmed: **ADM 3.5.9.RWM1** (last official build for this model;
+the ADM 3.5 line was discontinued on 2022-09-01 — no newer firmware exists).
 
 ## Tool: `inverted-uart.ps1`
 
-Requirements: Windows, FTDI D2XX driver (`C:\Windows\System32\ftd2xx.dll`,
-installed with the VCP driver), COM4 free (close PuTTY/terminals first).
+Requirements: Windows, FTDI D2XX driver (`C:\Windows\System32\ftd2xx.dll`, installed
+with the VCP driver), COM4 free (close PuTTY/terminals first).
 
 ```powershell
 # capture N seconds and decode (writes <OutBase>.raw.csv and <OutBase>.decoded.txt)
-..\..\scripts\inverted-uart.ps1 capture 300 boot1
+.\inverted-uart.ps1 capture 300 boot1
 
 # send text (e.g. Enter) and read the response for 3 s
-..\..\scripts\inverted-uart.ps1 send -Text "`r" -WaitAfter 3
+.\inverted-uart.ps1 send -Text "`r" -WaitAfter 3
 
-# interactive terminal (Ctrl+C exits; writes log if SessionLog is given)
-..\..\scripts\inverted-uart.ps1 terminal -SessionLog session.txt
+# interactive terminal (Ctrl+C exits; writes a log if SessionLog is given)
+.\inverted-uart.ps1 terminal -SessionLog session.txt
 ```
 
 Useful parameters:
-- `-IdleRaw 0` (default): raw level of logic 1 = low (inverted protocol).
-  If the board ever behaves as normal TTL, use `-IdleRaw 1`.
-- `-K 6.90`: force samples/bit (auto ~6.90 in practice). `-K 0` = auto-calibrate
-  (capture).
+- Polarity and k are **auto-detected** (the tool tests inverted and normal and picks the
+  best score). To force: `-Pol 1` (inverted) / `-Pol 0` (normal) and `-K 6.90`.
+- `-IdleRaw 1` (default): raw level of the adapter's TXD (D0) pin at rest = high
+  (safe for the board's RX pin).
 
 ### How it works (no extra hardware)
 
-- **RX**: FT232R bit-bang mode at 800 kbaud => ~807.5 kSa/s uniformly; the
-  loop samples RXD (D1), reconstructs the waveform and decodes 8N1 inverted in
-  software, resynchronizing on every start bit.
-- **TX**: in async bit-bang, each byte written via `FT_Write` leaves TXD (D0)
-  as **one sample** at the sampling clock. One 8N1 character = 10 bits x 7
-  samples = 70 bytes per character (start + 8 data bits LSB-first + stop +
-  1 idle), with inverted polarity.
-- "Standard" alternative (for a normal terminal tool): invert the signal in
-  hardware (NPN transistor + 2 resistors, 74HC14/74HC04 gate) or, if the level
-  is bipolar RS-232, use a USB-RS232 adapter (MAX3232). For bidirectional
-  serial both directions need the correct idle/polarity.
+- **RX**: FT232R bit-bang mode at 800 kbaud ⇒ ~807.5 kSa/s uniform; the loop samples the
+  RXD pin (D1), reconstructs the waveform and decodes 8N1 in software (testing both
+  polarities), resynchronizing at every start bit. `FT_SetUSBParameters(65536)` reduces
+  sample loss to ~0.5%.
+- **TX**: in async bit-bang, every byte written via `FT_Write` leaves the TXD pin (D0) as
+  **one sample** at the sampling clock. One 8N1 character = 10 bits × 7 samples = 70
+  bytes per character (start + 8 data LSB-first + stop + 1 idle), with the polarity of
+  the connection point (`-IdleRaw 0` = inverted; `-IdleRaw 1` = normal).
+- "Off-the-shelf" alternative (if you prefer a standard terminal): at the inverted point,
+  invert the signal in hardware (NPN transistor + 2 resistors, a 74HC14/74HC04 gate) or
+  use a USB-RS232 adapter (MAX3232); at the normal point, any terminal at 115200 8N1 works.
 
 ## Warnings / safety
 
-- This script **only reads** from the board and sends keyboard characters; it
-  **does not write flash**. Be careful when interacting with the
-  RedBoot/CEFDK shell during boot: write commands (`fconfig`, `spi_flash wr`,
-  etc.) can brick the device if executed incorrectly.
-- To enter the bootloader shell intentionally: open `terminal`, reboot the NAS
-  and press Enter when `Hit a key...` (CEFDK) appears — or let it continue to
-  see the normal boot.
-- Previous reference captures (test window) are in the shell output folders;
-  the full reference log is `boot-log-3.5.9.RWM1.txt`.
+- This script **only reads** from the board and sends keyboard characters; it **does not
+  write flash**. Be careful when interacting with the RedBoot/CEFDK shells during boot:
+  write commands (`fconfig`, `spi_flash wr`, etc.) can brick the device if misused.
+- To enter the bootloader shell on purpose: open the `terminal`, reboot the NAS and press
+  Enter when `Hit a key...` (CEFDK) appears — or let it pass to watch the normal boot.
+- Earlier reference captures live in the shell output folders of the session; the full
+  reference logs are `boot-log-3.5.9.RWM1.txt` and `boot2.decoded.txt`.
+- **`.raw.csv` files are not published**: the raw signal contains the device MAC and
+  MD-UUID encoded in the bits (see `METHODOLOGY.md` §5).
