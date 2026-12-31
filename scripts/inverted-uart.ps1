@@ -125,6 +125,8 @@ public static class InUart {
 
   public static IntPtr Open() { return Open(""); }
 
+  public static int Close(IntPtr h) { return FT_Close(h); }
+
   public static int Config(IntPtr h, uint baud, byte idleRaw) {
     FT_SetBitMode(h, 0x00, 0x00);              // reset -> UART
     int r = FT_SetBitMode(h, 0x01, 0x01);      // async bit-bang; D0 (TXD) output
