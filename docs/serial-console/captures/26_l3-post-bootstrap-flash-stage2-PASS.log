@@ -1,0 +1,11 @@
+extracted kernel  0x00170aae+0x001d2e00 -> /tmp/opencode/as202te-postflash/bzImage
+extracted ramdisk 0x003438ae+0x00102ab1 -> /tmp/opencode/as202te-postflash/initramfs.cpio.gz
+qemu exit: 0 (124 = timeout/kill as expected)
+RESULT: PASS (USB scan + kexec handoff to stage 2)
+AS-202TE kexec USB bootstrap init, PID:1
+  boot files found on /dev/sda
+  cmdline: console=ttyS0,115200 kexec-stage2=OK
+  kexec load ok, starting kernel
+[    0.000000] Kernel command line: console=ttyS0,115200 kexec-stage2=OK
+=== KEXEC STAGE 2 OK ===
+console=ttyS0,115200 kexec-stage2=OK
