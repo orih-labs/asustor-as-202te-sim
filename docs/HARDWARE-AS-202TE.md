@@ -138,7 +138,9 @@ visible and confirmed:
   (`⑨`, `1b6f:7052` at `03:00.0`).
 - **Bottom-centre**: one long black slot (`⑪`) — **CONFIRMED: interconnect to
   the 2-bay drive backplane (rear panel)** (user-verified). Matches the 2x SATA
-  ports of AHCI `0000:00:0e.0` plus drive power.
+  ports of AHCI `0000:00:0e.0` plus drive power. **Verified NOT PCIe**: both the CEFDK `lspci` and the
+  Linux sysfs (`/sys/bus/pci/devices/`) show bus 02 empty — no device behind
+  the `00:1c.0` root port (see `docs/serial-console/captures/20_lspci-cefdk-shell.txt`).
 - **Bottom edge I/O (`⑫`, left→right)**: **RJ45 Gigabit LAN** (rectangular
   shielded housing — protruding grey material visible in the photo is tape,
   not part of the connector), **HDMI**, **USB 3.0 Type-A**, **DC / Audio**

@@ -73,3 +73,17 @@ BB:DD:FF  VID :DID   DevClass  IRQ  Device Type
   backplane).
 - Bonus: `01:1B:00` SDIO controller on the SoC — no obvious SD slot on the board,
   recorded for completeness.
+
+## FINAL VERDICT (2026-12-31)
+
+Linux sysfs (`ls /sys/bus/pci/devices/` in the ADM environment) lists devices on
+buses 00, 01 and 03 only — **no `0000:02:*` device**. Double-confirmed with the
+CEFDK `lspci` above: **bus 02 (root port `00:1c.0`) has nothing behind it.**
+
+Marker 11 (long black slot, interconnect to the rear panel / drive backplane):
+**NOT PCIe (no active PCIe device on the interconnect)**; it is the custom
+passive interconnect to the drive backplane (2x SATA + power — matches AHCI
+`00:0e.0` with exactly 2 ports). Residual caveat: electrically routed-but-unused
+PCIe lanes on the connector cannot be excluded without trace inspection, but
+functionally the slot is passive. The empty root port `00:1c.0` is an unused
+PCIe x1 lane pair on the SoC (candidate for a future custom design).

@@ -471,7 +471,7 @@
     <line x1="640" y1="572" x2="1264" y2="572" stroke="#ffe066"/>
     <text x="640" y="598" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">[6]</tspan> <tspan font-weight="700">CON8 (2x2 pads) + dual pad rows</tspan>: back-side connector pins?</text>
     <text x="640" y="624" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">[10]</tspan> <tspan font-weight="700">Brown right-edge header (4 pins)</tspan>: <tspan font-weight="700" fill="#0b7a37">CONFIRMED fan (LM63); pins TBD (12 V risk).</text>
-    <text x="640" y="650" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">[11]</tspan> <tspan font-weight="700">Long black slot (bottom center)</tspan>: <tspan font-weight="700" fill="#0b7a37">CONFIRMED backplane</tspan> (2x SATA + power).</text>
+    <text x="640" y="650" font-size="12.5" fill="#212529"><tspan font-weight="700" fill="#b06d00">[11]</tspan> <tspan font-weight="700">Long black slot (bottom center)</tspan>: <tspan font-weight="700" fill="#0b7a37">CONFIRMED backplane</tspan> (2x SATA + power) - NOT PCIe (bus 02 empty).</text>
     <text x="640" y="676" font-size="11.5" fill="#6c757d">[10] next: measure pin functions (GND/+12V/tach/PWM order) - CAREFUL: the fan rail may carry 12 V.</text>
 
   <!-- Card 5: Bottom I/O & Legend -->
