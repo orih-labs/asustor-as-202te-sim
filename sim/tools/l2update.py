@@ -76,7 +76,8 @@ def prepare_sysroot():
         f.seek(MFH_OFF)
         f.write(mfhtool.build_raw())
     # optionally seed the fake flash with the VERIFIED FACTORY DUMP (mtd0.bin):
-    # runs the update on top of the real factory layout (no MFH, CEFDK bootprop)
+    # runs the update on top of the real factory layout (signed MFH at
+    # 0x80000, autoscript at 0x80800, CEFDK bootprop at 0x80170+)
     base = os.environ.get("SIM_FLASH_BASE")
     if base:
         if not os.path.exists(base):
