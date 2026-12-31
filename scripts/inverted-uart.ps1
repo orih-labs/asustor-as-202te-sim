@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+﻿# SPDX-License-Identifier: GPL-2.0-or-later
 #requires -Version 5.1
 <#
 .SYNOPSIS
@@ -47,6 +47,7 @@ param(
   [byte]$RxIdleRaw = 255,    # legacy alias: RX raw level for logic 1. 255 = auto; 1 = normal; 0 = inverted
   [double]$K = 0,            # samples/bit; 0 = auto-calibrate
   [int]$Pol = -1,            # -1 = auto (1 = inverted, 0 = normal)
+  [uint32]$SampleBaud = 800000,  # bit-bang sampling rate; lower it (600000/400000) for more USB headroom
   [string]$SessionLog = '',
   [string]$ComSerial = ''    # optional: FT232 serial number (empty = device 0)
 )
@@ -105,7 +106,7 @@ public static class InUart {
 
   public static void Sample(IntPtr h, int ms, List<int> idx, List<byte> lvl, ref long total, ref int prev) {
     Stopwatch sw = Stopwatch.StartNew();
-    byte[] buf = new byte[4096];
+    byte[] buf = new byte[16384];
     while (sw.ElapsedMilliseconds < ms) {
       uint rd; int rr = FT_Read(h, buf, 4096, out rd);
       if (rd > 0) {
@@ -232,6 +233,54 @@ public static class InUart {
     return BuildText(starts, bytes, rate, out nv, out good);
   }
 
+  // Incremental decode: scans only from fromPos (index into the transitions array),
+  // so the terminal loop never reprocesses the whole history. If the last frame is
+  // incomplete (stop bit beyond the end of data), it is left pending (nextPos = its
+  // start edge) and retried when more samples arrive.
+  public static string DecodeFrom(int[] idx, byte[] lvl, double rate, double k, int pol, int fromPos, double lastStart, out int nextPos, out double newLastStart, out string stats) {
+    int nv = 0, good = 0, ferr = 0;
+    var starts = new List<int>(); var bytes = new List<byte>();
+    int n = idx.Length; int p = Math.Max(0, fromPos);
+    byte startLvl = pol == 1 ? (byte)1 : (byte)0;
+    int lastEdge = n > 0 ? idx[n - 1] : 0;
+    while (p < n) {
+      if (lvl[p] != startLvl) { p++; continue; }
+      int t0 = idx[p]; int q = p; int acc = 0;
+      for (int j = 0; j < 8; j++) {
+        int s = (int)Math.Round(t0 + (1.5 + j) * k);
+        while (q < n - 1 && idx[q + 1] <= s) q++;
+        bool bitOne = pol == 1 ? lvl[q] == 0 : lvl[q] == 1;
+        if (bitOne) acc |= (1 << j);
+      }
+      int sStop = (int)Math.Round(t0 + 9.5 * k);
+      if (sStop > lastEdge) { nextPos = p; break; }   // frame may still complete -> retry later
+      while (q < n - 1 && idx[q + 1] <= sStop) q++;
+      bool stopOk = pol == 1 ? lvl[q] == 0 : lvl[q] == 1;
+      if (stopOk) { nv++; byte b = (byte)acc; if (Good(b)) good++; starts.Add(t0); bytes.Add(b); }
+      p = q + 1;
+    }
+    nextPos = p;
+    newLastStart = lastStart;
+    var sb = new StringBuilder();
+    long gap = (long)(1.5 * rate);
+    for (int i = 0; i < bytes.Count; i++) {
+      double prevStart = i == 0 ? lastStart : starts[i - 1];
+      if (prevStart >= 0 && starts[i] - prevStart > gap) {
+        sb.AppendLine();
+        sb.AppendLine("===== [gap " + ((starts[i] - prevStart) / rate).ToString("F1") + " s @ " + (starts[i] / rate).ToString("F1") + " s] =====");
+      }
+      byte b = bytes[i];
+      if (b == 10) sb.Append('\n');
+      else if (b == 13) { }
+      else if (b >= 32 && b < 127) sb.Append((char)b);
+      else sb.Append('.');
+      newLastStart = starts[i];
+    }
+    stats = "pol=" + (pol == 1 ? "inverted" : "normal") + " k=" + k.ToString("F2") + " (~" + (rate / Math.Max(0.01, k)).ToString("F0") + " baud) | frames=" + nv +
+            " readable=" + good + " (" + (100.0 * good / Math.Max(1, nv)).ToString("F1") + "%) errors=" + ferr;
+    return sb.ToString();
+  }
+
   public static void Calibrate(int[] idx, byte[] lvl, double rate, out double k, out int pol, out string stats) {
     stats = "";
     Best(idx, lvl, rate, true, 0, -1, out stats, out k, out pol);
@@ -245,9 +294,9 @@ function Get-Capture {
   param($Seconds, $IdleRaw)
   $h = [AsInUart.InUart]::Open($ComSerial)
   if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed (COM busy? ftd2xx.dll missing? wrong -ComSerial?)" }
-  $r = [AsInUart.InUart]::Config($h, 800000, $IdleRaw)
-  $idx = New-Object 'System.Collections.Generic.List[int]'
-  $lvl = New-Object 'System.Collections.Generic.List[byte]'
+  $r = [AsInUart.InUart]::Config($h, $SampleBaud, $IdleRaw)
+  $idx = New-Object 'System.Collections.Generic.List[int]' 4000000
+  $lvl = New-Object 'System.Collections.Generic.List[byte]' 4000000
   $total = [long]0; $prev = -1
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
   [AsInUart.InUart]::Sample($h, [int]($Seconds * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
@@ -295,9 +344,9 @@ switch ($Mode) {
   'send' {
     $h = [AsInUart.InUart]::Open($ComSerial)
     if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed" }
-    [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
-    $idx = New-Object 'System.Collections.Generic.List[int]'
-    $lvl = New-Object 'System.Collections.Generic.List[byte]'
+    [AsInUart.InUart]::Config($h, $SampleBaud, $IdleRaw) | Out-Null
+    $idx = New-Object 'System.Collections.Generic.List[int]' 4000000
+    $lvl = New-Object 'System.Collections.Generic.List[byte]' 4000000
     $total = [long]0; $prev = -1
     [AsInUart.InUart]::Sample($h, 400, $idx, $lvl, [ref]$total, [ref]$prev)
     foreach ($ch in $Text.ToCharArray()) {
@@ -328,9 +377,9 @@ switch ($Mode) {
     # commands are destructive: b/o/e/i/u).
     $h = [AsInUart.InUart]::Open($ComSerial)
     if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed (COM busy?)" }
-    [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
-    $idx = New-Object 'System.Collections.Generic.List[int]'
-    $lvl = New-Object 'System.Collections.Generic.List[byte]'
+    [AsInUart.InUart]::Config($h, $SampleBaud, $IdleRaw) | Out-Null
+    $idx = New-Object 'System.Collections.Generic.List[int]' 4000000
+    $lvl = New-Object 'System.Collections.Generic.List[byte]' 4000000
     $total = [long]0; $prev = -1
     [AsInUart.InUart]::Sample($h, 400, $idx, $lvl, [ref]$total, [ref]$prev)
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -359,41 +408,53 @@ switch ($Mode) {
   'terminal' {
     $h = [AsInUart.InUart]::Open($ComSerial)
     if ($h -eq [IntPtr]::Zero) { throw "FT_Open failed (COM busy?)" }
-    [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
-    $idx = New-Object 'System.Collections.Generic.List[int]'
-    $lvl = New-Object 'System.Collections.Generic.List[byte]'
+    [AsInUart.InUart]::Config($h, $SampleBaud, $IdleRaw) | Out-Null
+    $idx = New-Object 'System.Collections.Generic.List[int]' 4000000
+    $lvl = New-Object 'System.Collections.Generic.List[byte]' 4000000
     $total = [long]0; $prev = -1
     [Console]::TreatControlCAsInput = $true
     $lastLen = 0
+    $lastCount = 0
+    $scanPos = 0
+    $lastStart = -1.0
     $swAll = [System.Diagnostics.Stopwatch]::StartNew()
     $logSb = New-Object System.Text.StringBuilder
     $rate = 807516.0
     $kk = if ($K -gt 0) { $K } else { 0.0 }
     $pp = if ($Pol -ge 0) { $Pol } else { -1 }
-    "terminal open (COM via FT232, bit-bang 800 kbaud, polarity/k auto). Ctrl+C to exit."
+    "terminal open (FT232 bit-bang $SampleBaud baud sampling, polarity/k auto). Ctrl+C to exit."
     "hints: Enter sends CR | printable keys are sent as typing | nothing is written to flash by this script."
     try {
       while ($true) {
         [AsInUart.InUart]::Sample($h, 20, $idx, $lvl, [ref]$total, [ref]$prev)
-        if ($idx.Count -gt 0 -and $total -gt 0) {
+        if ($idx.Count -gt $lastCount) {
           $rate = $total * 1000.0 / $swAll.ElapsedMilliseconds
           $ia = $idx.ToArray(); $la = $lvl.ToArray()
-          $stats = ''
           if ($kk -le 0 -or $pp -lt 0) {
+            $stats = ''
             $text = [AsInUart.InUart]::DecodeAuto($ia, $la, $rate, [ref]$stats)
+            if ($text.Length -gt $lastLen) {
+              $new = $text.Substring($lastLen)
+              [Console]::Write($new)
+              [void]$logSb.Append($new)
+              $lastLen = $text.Length
+            }
             if ($text.Length -gt 40) {
               $k2 = 0.0; $p2 = 0
               [AsInUart.InUart]::Calibrate($ia, $la, $rate, [ref]$k2, [ref]$p2, [ref]$stats)
-              if ($k2 -gt 0) { $kk = $k2; $pp = $p2; "calibrated: $stats" }
+              if ($k2 -gt 0) { $kk = $k2; $pp = $p2; "calibrated: $stats"; $scanPos = $ia.Length; $lastStart = -1.0 }
             }
+            $lastCount = $idx.Count
           } else {
-            $text = [AsInUart.InUart]::DecodeFixed($ia, $la, $rate, $kk, $pp, [ref]$stats)
-          }
-          if ($text.Length -gt $lastLen) {
-            $new = $text.Substring($lastLen)
-            [Console]::Write($new)
-            [void]$logSb.Append($new)
-            $lastLen = $text.Length
+            $stats = ''
+            $nextPos = 0; $newLast = 0.0
+            $text = [AsInUart.InUart]::DecodeFrom($ia, $la, $rate, $kk, $pp, $scanPos, $lastStart, [ref]$nextPos, [ref]$newLast, [ref]$stats)
+            $scanPos = $nextPos; $lastStart = $newLast
+            if ($text.Length -gt 0) {
+              [Console]::Write($text)
+              [void]$logSb.Append($text)
+            }
+            $lastCount = $idx.Count
           }
         }
         if ([Console]::KeyAvailable) {
