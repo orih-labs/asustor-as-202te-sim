@@ -169,12 +169,24 @@ def main():
             print(f"  type=0x{e['type']:08x} ({e['type_name']:<11s}) "
                   f"off=0x{e['offset']:08x} size=0x{e['size']:08x} "
                   f"id={e['id']} label={e['label']!r}")
-        want = {
-            0x0E: (0x000B15F0, 0x00080000),
-            0x15: (0x00170A04, 0x000000AA),
-            0x07: (0x00170AAE, 0x0027C730),
-            0x0B: (0x003ED1DE, 0x00C12278),
-        }
+        if os.environ.get("SIM_FLASH_BASE"):
+            # factory base: the existing script entry at 0x080800 is reused
+            # (Mfh_Write_Autoscript scans the MFH for an existing script entry)
+            want = {
+                0x0E: (0x000B15F0, 0x00080000),
+                0x15: (0x00080800, 0x00000800),
+                0x07: (0x00170AAE, 0x0027C730),
+                0x0B: (0x003ED1DE, 0x00C12278),
+            }
+        else:
+            # synthetic (0xFF) base: no existing script entry, Mfh_Write_Autoscript
+            # bumps past MFH/0x80000/0x80800 and appends after the kernel region
+            want = {
+                0x0E: (0x000B15F0, 0x00080000),
+                0x15: (0x00170A04, 0x000000AA),
+                0x07: (0x00170AAE, 0x0027C730),
+                0x0B: (0x003ED1DE, 0x00C12278),
+            }
         got = {e["type"]: (e["offset"], e["size"]) for e in entries}
         for ty, (off, size) in want.items():
             if got.get(ty) != (off, size):
@@ -184,19 +196,24 @@ def main():
             print("FAIL: inactive MFH entry after update")
             ok = False
 
-        # Autoscript written by Mfh_Write_Autoscript
+        # Autoscript written by Mfh_Write_Autoscript (reused in place at 0x80800
+        # on the factory base; appended at 0x170a04 on the synthetic base)
         script = (
             b"spi_flash rd 0x00170aae 0x00200000 0x0027c730\x00"
             b"spi_flash rd 0x003ed1de 0x02000000 0x00c12278\x00"
             b"bootflash\x00"
         )
-        got_script = flash[0x170A04:0x170A04 + len(script)]
+        if os.environ.get("SIM_FLASH_BASE"):
+            script_off = 0x00080800
+        else:
+            script_off = 0x00170A04
+        got_script = flash[script_off:script_off + len(script)]
         if got_script != script:
-            print("FAIL: autoscript mismatch")
+            print("FAIL: autoscript mismatch at " + hex(script_off))
             print(" got:", got_script)
             ok = False
         else:
-            print("autoscript at 0x170a04: OK")
+            print(f"autoscript at {hex(script_off)}: OK")
 
         # SysParam block written at bl_params + 0x5000 = 0xb65f0.
         sp = flash[0xB15F0 + 0x5000:0xB15F0 + 0x5000 + 0x3C]
