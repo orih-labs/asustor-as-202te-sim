@@ -80,20 +80,11 @@ See `docs/ADM-REVERSE-ENGINEERING.md` for full details and evidence.
 
 ## Board pin-location diagram (SVG)
 
-`docs/board-pinout.svg` — schematic pin/connector map of the board, **not to
-scale**, built from the photo notes above plus the ADM reverse engineering:
-
-- **Upper edge**: the unlabelled 4-pin male **serial console header**
-  (RX decode confirmed; board TX/GND wired, board RX pending, 4th pin
-  "do not connect") and the white 4-pin **fan connector** (likely; LM63
-  fan controller on i2c-2 @ 0x4c per ADM RE — do not connect without
-  measuring).
-- **Lower edge**: **J1** (2x4 header, function unconfirmed, one GND pin
-  measured), **CON3** (confirmed front-panel connector, NOT the UART),
-  **CON8** (unpopulated 4-pad footprint, alternative UART/debug candidate).
-- Other landmarks for orientation: SoC heatsink (Atom CE5310), DDR3, HDMI,
-  LAN (e1000), USB, SATA 1/2, CR2032 battery, buzzer, front panel
-  (power button/LEDs; buttons read on SoC GPIO 11/13/14 per ADM RE).
+`docs/board-pinout.svg` (v3) — photo-matched schematic/layout map of the
+board in English, **not to scale**, built from the 2026-12-31 board-only
+photo (including zoomed crops around the heatsink), user confirmations, and
+ADM reverse engineering. See the photo observations section below for the
+full callout list (①–⑫).
 
 The physical pin numbering of the serial header is still not recorded —
 capture it during the TX test per `docs/serial-console/NEXT-STEPS.md` and
@@ -102,43 +93,55 @@ update the SVG + this file.
 ## Photo observations (2026-12-31, board-only, portrait)
 
 Board photographed without the case (portrait orientation). Silkscreen
-`MB,AS-30XT,V1.5` / `P/N:08D1-L0401001-150` visible **rotated 180°** in the
-photo (matches the earlier P/N record). What is visible:
+`MB.AS-30XT.V1.5` / `P/N:0801-L0401001-150` (`1433 E171522`, `94V-0 CF M-5`)
+visible **rotated 180°** in the photo (earlier notes transcribed the P/N as
+`08D1-L0401001-150`; verify directly on the board if needed). What is
+visible and confirmed:
 
-- **Top-left**: black cylindrical **buzzer**; two large electrolytic caps
-  (Rubycon-style) near the top edge.
-- **Centre-right**: silver **SoC heatsink** (Atom CE5310 under it) with a
-  white plastic standoff at its lower-left corner.
-- **Left side**: two **Samsung K4B2G1646Q DDR3** chips; silkscreen text
-  left-centre.
-- **Right side (header cluster)** — this is where the connectors of interest
-  live in this orientation:
-  - **black 4-pin male header** → serial console (the one already decoded;
-    board TX/GND wired, board RX pending, 4th pin likely 3.3 V / NC);
-  - **white 4-pin connector** → likely the **fan** header (LM63 @ i2c-2
-    0x4c per ADM RE) — **do not connect** without measuring;
-  - **two long 2-row pin headers** → unidentified; candidates for the
-    earlier "J1 2x4" / panel / debug notes — identify by measurement.
-- **Bottom-centre**: one long black slot (mSATA/PCIe-style edge connector?)
-  — purpose unconfirmed.
-- **Bottom edge I/O (left→right)**: RJ45 LAN, HDMI, USB-A, DC/power jack.
-- **Top-right**: gold-finger **edge connector** (purpose unconfirmed).
-- A **separate small PCB** at the top of the photo (likely the power board,
-  with the DC-side caps) is not part of this mapping.
-- **SATA ×2** (AHCI `0000:0e.0` per the boot log) is not visible at this
-  angle — locate on the board later.
+- **Top-left**: black cylindrical **buzzer** (`③`); `2R2` and `1R5` SMD
+  inductors near the top power stage.
+- **Top-right tab**:
+  - **gold-finger edge connector (`①`)** — **confirmed**: connects to the
+    **front panel board**;
+  - vertical **CR2032** RTC battery holder (`②`, DS1307 on `i2c-3 @ 0x68`);
+  - `CapXon 1000µF 6.3V` electrolytic capacitor.
+- **Near the processor (directly above the SoC heatsink, below/left of the
+  mid `2R2` inductor)**:
+  - **black horizontal 4-pin male header (`④`)** — **serial console
+    (`ttyS0`)**, 115200 8N1 inverted (idle LOW, 3.3 V TTL); board TX→adapter
+    RX and GND confirmed, 4th pin (likely 3.3 V / NC) must NOT be connected
+    to adapter VCC. Physical pin order still pending.
+- **Centre**: silver finned **SoC heatsink (`⑦`)** (Intel Atom CE5310 under
+  it) with two white plastic push-pin standoffs on the diagonal corners.
+- **Left side**: **4× Samsung `K4B2G1646Q` DDR3-1600** chips (`⑧`, 1 GB
+  total) arranged in two angled parallel pairs; silkscreen text between
+  the pairs.
+- **Right-side header cluster (`⑤`, `⑥`, `⑩`)**:
+  - **`J1` (black 2×4, 8-pin male header)** — 1 GND pin confirmed by
+    continuity; function unconfirmed (measure before connecting);
+  - **white 2×4 (8-pin) keyed connector** (below `J1`, `⑤`) — **confirmed**:
+    connects to the **front-panel LEDs / lights**, on a **separate board
+    from `①`**;
+  - **`CON8` (`⑥`)** — unpopulated 2×2 (4-pad) footprint clearly labelled
+    just below the `CapXon 180µF 25V` capacitor;
+  - **two vertical 2-column rows of large solder pads** (below `CON8`) —
+    likely back-side connector pins;
+  - **brown/reddish 4-pin right-angle header (`⑩`)** — lower-right edge,
+    likely fan or debug header (unconfirmed).
+- **Lower-right of heatsink**: **`EtronTech EJ188H`** USB 3.0 xHCI IC
+  (`⑨`, `1b6f:7052` at `03:00.0`).
+- **Bottom-centre**: one long black slot (`⑪`, proprietary riser / SATA
+  backplane / PCIe-style edge connector) — purpose unconfirmed.
+- **Bottom edge I/O (`⑫`, left→right)**: **RJ45 Gigabit LAN** (rectangular
+  shielded housing — protruding grey material visible in the photo is tape,
+  not part of the connector), **HDMI**, **USB 3.0 Type-A**, **DC / Audio**
+  jack.
+- **SATA ×2** (AHCI `0000:00:0e.0`) and **SPI flash `S25FL129P1`** (16 MiB)
+  are not visible from this angle.
 
-Reconciliation with earlier notes: "top/bottom edges" in the earlier notes
-are photo-relative. With this orientation the header cluster is on the
-**right** edge and the I/O on the **bottom** edge. The white 4-pin connector
-near the heatsink is the fan candidate — do not confuse it with CON3
-(front-panel, previously confirmed as NOT the UART); CON3 is not clearly
-identified in this photo.
+`docs/board-pinout.svg` (v3) matches this layout in English with
+non-overlapping components and numbered callouts ①–⑫.
 
 To version the photo itself, save the original JPEG as
 `docs/photos/board-top-2026-12-31.jpg` (nothing is committed until it is
 actually added).
-
-`docs/board-pinout.svg` (v2) was redrawn to match this layout: numbered
-badges ①–⑤ point at the serial header, fan candidate, unidentified 2-row
-headers, the long black slot and the bottom-edge I/O.
