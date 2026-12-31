@@ -98,3 +98,47 @@ scale**, built from the photo notes above plus the ADM reverse engineering:
 The physical pin numbering of the serial header is still not recorded —
 capture it during the TX test per `docs/serial-console/NEXT-STEPS.md` and
 update the SVG + this file.
+
+## Photo observations (2026-12-31, board-only, portrait)
+
+Board photographed without the case (portrait orientation). Silkscreen
+`MB,AS-30XT,V1.5` / `P/N:08D1-L0401001-150` visible **rotated 180°** in the
+photo (matches the earlier P/N record). What is visible:
+
+- **Top-left**: black cylindrical **buzzer**; two large electrolytic caps
+  (Rubycon-style) near the top edge.
+- **Centre-right**: silver **SoC heatsink** (Atom CE5310 under it) with a
+  white plastic standoff at its lower-left corner.
+- **Left side**: two **Samsung K4B2G1646Q DDR3** chips; silkscreen text
+  left-centre.
+- **Right side (header cluster)** — this is where the connectors of interest
+  live in this orientation:
+  - **black 4-pin male header** → serial console (the one already decoded;
+    board TX/GND wired, board RX pending, 4th pin likely 3.3 V / NC);
+  - **white 4-pin connector** → likely the **fan** header (LM63 @ i2c-2
+    0x4c per ADM RE) — **do not connect** without measuring;
+  - **two long 2-row pin headers** → unidentified; candidates for the
+    earlier "J1 2x4" / panel / debug notes — identify by measurement.
+- **Bottom-centre**: one long black slot (mSATA/PCIe-style edge connector?)
+  — purpose unconfirmed.
+- **Bottom edge I/O (left→right)**: RJ45 LAN, HDMI, USB-A, DC/power jack.
+- **Top-right**: gold-finger **edge connector** (purpose unconfirmed).
+- A **separate small PCB** at the top of the photo (likely the power board,
+  with the DC-side caps) is not part of this mapping.
+- **SATA ×2** (AHCI `0000:0e.0` per the boot log) is not visible at this
+  angle — locate on the board later.
+
+Reconciliation with earlier notes: "top/bottom edges" in the earlier notes
+are photo-relative. With this orientation the header cluster is on the
+**right** edge and the I/O on the **bottom** edge. The white 4-pin connector
+near the heatsink is the fan candidate — do not confuse it with CON3
+(front-panel, previously confirmed as NOT the UART); CON3 is not clearly
+identified in this photo.
+
+To version the photo itself, save the original JPEG as
+`docs/photos/board-top-2026-12-31.jpg` (nothing is committed until it is
+actually added).
+
+`docs/board-pinout.svg` (v2) was redrawn to match this layout: numbered
+badges ①–⑤ point at the serial header, fan candidate, unidentified 2-row
+headers, the long black slot and the bottom-edge I/O.

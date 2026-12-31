@@ -46,8 +46,9 @@ as mine, so I decided to try it myself. What do I have to lose?
   external initramfs), QEMU L3 test and custom `.img` L2 update-flow result.
 - `docs/HARDWARE-AS-202TE.md` — board photos/connector notes and serial
   header observations.
-- `docs/board-pinout.svg` — schematic board pin/connector map (serial
-  header, fan, J1, CON3, CON8 and landmarks; not to scale).
+- `docs/board-pinout.svg` — photo-matched schematic board pin/connector map
+  (serial header, fan candidate, unidentified header cluster, long slot,
+  bottom-edge I/O; not to scale).
 - `docs/KERNEL-CONFIG-CHECKLIST.md` — bootstrap/modern-kernel config
   checklist derived from the official ASUSTOR `linux-3.4.26-i386.config`
   (`asgpl`): what stage-1 carries, what Alpine provides, what still needs
