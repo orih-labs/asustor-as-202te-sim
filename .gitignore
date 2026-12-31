@@ -1,4 +1,4 @@
-# downloaded firmware / proprietary vendor binaries (never commit)
+﻿# downloaded firmware / proprietary vendor binaries (never commit)
 X86_*.img
 X64_*.img
 *.img
@@ -24,3 +24,8 @@ sim/mtdmock/libfakemtd.so
 out/
 sim/tools/qsys/
 third_party/
+
+# local tool session logs (never commit)
+scripts/sessao.txt
+sessao.txt
+session.txt
