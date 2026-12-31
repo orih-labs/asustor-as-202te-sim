@@ -47,7 +47,7 @@ param(
   [byte]$RxIdleRaw = 255,    # legacy alias: RX raw level for logic 1. 255 = auto; 1 = normal; 0 = inverted
   [double]$K = 0,            # samples/bit; 0 = auto-calibrate
   [int]$Pol = -1,            # -1 = auto (1 = inverted, 0 = normal)
-  [uint32]$SampleBaud = 800000,  # bit-bang sampling rate; lower it (600000/400000) for more USB headroom
+  [uint32]$SampleBaud = 800000,  # bit-bang sampling rate; 800000 is the tested default (some rates give non-uniform sampling)
   [string]$SessionLog = '',
   [string]$ComSerial = ''    # optional: FT232 serial number (empty = device 0)
 )
@@ -193,7 +193,12 @@ public static class InUart {
     foreach (int inv in pols) {
       if (sweep) {
         int nv, good, ferr; List<int> st; List<byte> by;
-        for (double k = 6.4; k <= 7.6; k += 0.01) {
+        // center the sweep on the k expected for a 115200 baud stream at this
+        // sampling rate (bit time = 8.68 us) so any uniform rate works
+        double expectedK = rate * 8.68e-6;
+        double kLo = Math.Max(1.5, expectedK * 0.93);
+        double kHi = expectedK * 1.07;
+        for (double k = kLo; k <= kHi; k += 0.01) {
           Scan(idx, lvl, k, inv, out nv, out good, out ferr, out st, out by);
           if (nv < 20) continue;
           double score = 100.0 * good / nv;
