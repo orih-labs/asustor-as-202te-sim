@@ -175,6 +175,59 @@ The real updater wrote the new kernel/initramfs at the expected offsets,
 generated a new RedBoot autoscript from the new MFH entries, and wrote the new
 sizes/POSIX checksums into the bootprop/sysparam block.
 
+### L2 over the verified factory flash — PASS (2026-12-31)
+
+`l2bootstrap.py` now supports `SIM_FLASH_BASE` (same hook as `l2update.py`):
+seeding the fake MTD with the verified factory dump
+(`local-runs/mtd0.bin`, gitignored) runs the real `fwupdate fwupdate` flow
+with the custom bootstrap `.img` **on top of the real factory layout**
+(`docs/serial-console/captures/21_flash-layout-verified.md`).
+
+Result (log: `docs/serial-console/captures/24_l2bootstrap-factory-flash-PASS.log`):
+
+```
+fwupdate exit: 0
+MFH kernel: 0x170aae 0x1d2e00 ramdisk: 0x3438ae 0x102ab1
+autoscript at 0x80800: spi_flash rd 0x00170aae 0x00200000 0x001d2e00 |
+            spi_flash rd 0x003438ae 0x02000000 0x00102ab1 | bootflash
+sysparam: [0x200000, 0x1d2e00, 0x2000000, 0x102ab1,
+           0xd0e074eb, 0xcf8e8173, 0x61a19685]
+CEFDK region 0x00000..0x80000 unchanged: OK
+all changed bytes inside expected regions: OK
+RESULT: PASS
+```
+
+Key findings over the factory base:
+
+- the autoscript entry is reused **in place at `0x80800`** (not relocated to
+  `0x170a04` like on the synthetic 0xFF base);
+- **fwupdate DOES update the CEFDK-visible bootprop** when the kernel/
+  initramfs geometry changes: `0x80188` kernel size, `0x801a4` initramfs
+  flash offset, `0x801a8` initramfs size, plus the 32-byte blob at
+  `0x801e0..0x80200`. (The earlier "bootprop untouched" conclusion was an
+  artifact of the same-size official update; see
+  `docs/serial-console/captures/21_flash-layout-verified.md`.)
+- the CEFDK region stays byte-identical and all changed bytes fall inside
+  the expected write regions.
+- post-bootstrap flash saved to `local-runs/post-bootstrap-flash.bin`.
+
+### L3 from the post-bootstrap flash payload — PASS
+
+`scripts/test_bootstrap_l3_flash.sh` extracts the kernel/initramfs from the
+post-bootstrap flash image through the MFH entries and boots **exactly those
+payloads** in QEMU:
+
+- `--stage2`: kexec handoff into the official ADM kernel — **PASS**
+  (`captures/26_l3-post-bootstrap-flash-stage2-PASS.log`);
+- full chain: bootstrap (flash payload) -> kexec -> Alpine 3.25.1 -> SSH —
+  **PASS** (`captures/25_l3-post-bootstrap-flash-PASS.log`).
+
+This closes the chain "real dump -> verified layout -> real fwupdate custom
+update over the factory layout -> post-flash payload boots and kexecs into
+Alpine" entirely offline. QEMU does not emulate CEFDK itself; validating the
+CEFDK loader end-to-end remains a real-hardware step after a proven recovery
+path.
+
 ### Full L3 Alpine Linux 3.25.1 x86 boot — PASS
 
 `scripts/test_alpine_l3.sh` validates the complete offline chain in QEMU:

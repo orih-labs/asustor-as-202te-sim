@@ -76,3 +76,40 @@ base flash (`l2update.py` `SIM_FLASH_BASE`). Exit 0. Results:
   combined with the earlier synthetic-base PASS, custom `.img` updates look
   viable. Remaining brick-risk checks: (a) who consumes the CEFDK bootprop at
   `0x80170`; (b) full-chain QEMU boot (L3) with the post-update flash.
+## 2026-12-31 — bootprop CORRECTION + custom bootstrap .img over the factory flash + post-flash L3 — PASS
+
+Follow-up run: `l2bootstrap.py` (custom bootstrap `.img`, 3.6.0.RAAA) with
+`SIM_FLASH_BASE=local-runs/mtd0.bin`, real `fwupdate` flow. Exit 0, **PASS**
+(log: `24_l2bootstrap-factory-flash-PASS.log`).
+
+- **CORRECTION of the open item above: fwupdate DOES update the CEFDK-visible
+  bootprop when the kernel/initramfs geometry changes.** With the smaller
+  bootstrap kernel/initramfs the following fields were rewritten:
+  `0x80188` kernel size `0x27c730 -> 0x1d2e00`; `0x801a4` initramfs flash
+  offset `0x3ed1de -> 0x3438ae`; `0x801a8` initramfs size
+  `0xc12278 -> 0x102ab1`; and the 32-byte blob at `0x801e0..0x80200` changed
+  (hash/signature of the updated block). The earlier "not touched" conclusion
+  was an artifact of the same-size official update leaving the values
+  identical. The bootprop "who consumes it" question now matters far less as a
+  brick vector: fwupdate keeps it coherent with the new geometry.
+- MFH kernel/ramdisk entries updated to the bootstrap sizes
+  (kernel `0x170aae`/`0x1d2e00`, ramdisk `0x3438ae`/`0x102ab1`); autoscript
+  rewritten **in place** at `0x80800` with the bootstrap `spi_flash rd` lines;
+  sysparam at `0xb65f0` updated with the new cksums + `3.6.0.RAAA`.
+- CEFDK region `0x00000..0x80000` byte-identical to the factory dump; all
+  changed bytes fall inside the expected write regions (MFH/autoscript,
+  bootprop, sysparam, kernel/ramdisk data area bounded by the factory
+  initramfs end `0xfff456`).
+- Post-bootstrap flash saved as `local-runs/post-bootstrap-flash.bin`.
+
+L3 closure of the remaining check (b): `scripts/test_bootstrap_l3_flash.sh`
+extracts the kernel/ramdisk from `post-bootstrap-flash.bin` via the MFH
+entries and boots them in QEMU:
+
+- stage-2 handoff into the official ADM kernel — **PASS**
+  (`26_l3-post-bootstrap-flash-stage2-PASS.log`);
+- full chain bootstrap (flash payload) -> kexec -> Alpine 3.25.1 -> SSH —
+  **PASS** (`25_l3-post-bootstrap-flash-PASS.log`).
+
+Remaining real-hardware items (unchanged): CEFDK loader path end-to-end and a
+proven recovery path before any flash write on the NAS.

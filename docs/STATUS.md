@@ -100,19 +100,44 @@
   in QEMU (`scripts/test_alpine_usb_qemu.sh` — **PASS**).
 - `docs/serial-console/` contains the decoded boot log, methodology, raw
   captures, and `NEXT-STEPS.md` with the read-only flash dump plan.
+- **Verified factory flash dump** obtained and layout confirmed
+  (`local-runs/mtd0.bin`, gitignored; see
+  `captures/21_flash-layout-verified.md`): signed MFH at `0x80000`, autoscript
+  at `0x80800`, CEFDK bootprop at `0x80170+`, sysparam at `0xb65f0`,
+  kernel `0x170aae`/`0x27c730`, initramfs (XZ) `0x3ed1de`/`0xc12278`.
+- `l2update.py` + `l2bootstrap.py` accept `SIM_FLASH_BASE` (factory flash
+  seed); the real `fwupdate` update flow was run over the factory layout:
+  - official-size update: **PASS**
+    (`captures/23_l2update-factory-flash-PASS.log`);
+  - custom bootstrap `.img` update: **PASS**
+    (`captures/24_l2bootstrap-factory-flash-PASS.log`) — autoscript reused
+    in place at `0x80800`, MFH entries updated, **bootprop fields updated by
+    fwupdate when the kernel/initramfs geometry changes** (kernel size,
+    initramfs offset+size, 32-byte blob), CEFDK region untouched, all changed
+    bytes inside the expected regions; post-flash saved to
+    `local-runs/post-bootstrap-flash.bin`.
+- `scripts/test_bootstrap_l3_flash.sh`: boots the kernel/initramfs payload
+  extracted from the post-bootstrap flash in QEMU — **PASS**:
+  stage-2 handoff (`captures/26_...stage2-PASS.log`) and full chain to
+  Alpine 3.25.1 + SSH (`captures/25_...-PASS.log`). Chain closed offline:
+  real dump -> verified layout -> real fwupdate custom update over factory
+  layout -> post-flash payload boots and kexecs into Alpine.
 - Repository synced at https://github.com/orih-labs/asustor-as-202te-sim.
 
 ## Blockers / open items
 
-- **Full real 16 MB SPI flash dump** not yet obtained. Needed to confirm the
-  unknown MFH entry ranges and to make a recovery backup before any write.
+- **Real 16 MB SPI flash dump obtained and verified** (`local-runs/mtd0.bin`,
+  gitignored); the previously unknown MFH entry ranges are now resolved in
+  `captures/21_flash-layout-verified.md`. What remains before touching the
+  NAS is a **proven recovery path** (and end-to-end CEFDK loader validation,
+  which QEMU cannot emulate).
 - Serial **TX** path (`inverted-uart.ps1 send/terminal`) still needs a live
   check (press Enter at the ADM console prompt) and confirmation of the
   board-side RX/TX wiring.
-- Unknown MFH entries in `0x80800..0xb15f0`, `0x1315f0..0x170a04` and the
-  trailing `0xaa` bytes at `0xffff56..0x1000000`. (The `0..0x80000` CEFDK
-  region is inferred from `mfh_cefdk_stages_3` in `libmfh.so`: six stage
-  entries totaling exactly `0x80000`; see `docs/L2.md`.)
+- CEFDK/RedBoot loader behavior itself cannot be emulated in QEMU; the L3
+  tests validate the post-flash payload (kernel+initramfs at the real
+  offsets), not the CEFDK boot path. Hardware validation is still gated on a
+  proven recovery path.
 - HDMI boot console still requires a custom kernel display/fbcon port
   (stock kernel lacks fbcon/simplefb; SMD/GDL modules are proprietary and
   loaded late in Media mode).
