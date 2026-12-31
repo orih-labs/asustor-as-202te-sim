@@ -77,3 +77,24 @@ See `docs/ADM-REVERSE-ENGINEERING.md` for full details and evidence.
 - Buzzer: `/proc/asbuzzer` (`asbuzzer` module only loaded on AS65xx models);
   AU6004T USB box driver (`/proc/au6004t/{fan,led}`) targets a USB device
   `174c:3074`, likely external ASUSTOR USB expansion boxes.
+
+## Board pin-location diagram (SVG)
+
+`docs/board-pinout.svg` — schematic pin/connector map of the board, **not to
+scale**, built from the photo notes above plus the ADM reverse engineering:
+
+- **Upper edge**: the unlabelled 4-pin male **serial console header**
+  (RX decode confirmed; board TX/GND wired, board RX pending, 4th pin
+  "do not connect") and the white 4-pin **fan connector** (likely; LM63
+  fan controller on i2c-2 @ 0x4c per ADM RE — do not connect without
+  measuring).
+- **Lower edge**: **J1** (2x4 header, function unconfirmed, one GND pin
+  measured), **CON3** (confirmed front-panel connector, NOT the UART),
+  **CON8** (unpopulated 4-pad footprint, alternative UART/debug candidate).
+- Other landmarks for orientation: SoC heatsink (Atom CE5310), DDR3, HDMI,
+  LAN (e1000), USB, SATA 1/2, CR2032 battery, buzzer, front panel
+  (power button/LEDs; buttons read on SoC GPIO 11/13/14 per ADM RE).
+
+The physical pin numbering of the serial header is still not recorded —
+capture it during the TX test per `docs/serial-console/NEXT-STEPS.md` and
+update the SVG + this file.

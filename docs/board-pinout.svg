@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: GPL-2.0-or-later
+  AS-202TE board pin-location diagram (schematic, not to scale).
+  Placement is approximate, derived from the user photos described in
+  docs/HARDWARE-AS-202TE.md and the findings in docs/ADM-REVERSE-ENGINEERING.md
+  and docs/serial-console/.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="900" viewBox="0 0 1180 900" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#333"/>
+    </marker>
+  </defs>
+
+  <text x="30" y="34" font-size="22" font-weight="bold">AS-202TE — board pin map (schematic, NOT to scale)</text>
+  <text x="30" y="58" font-size="13" fill="#555">Orientation per the user photos: serial header on the upper edge; 2x4 header (J1), CON3 and CON8 on the lower edge.</text>
+  <text x="30" y="76" font-size="13" fill="#555">Positions are approximate — verify with a multimeter before connecting anything. 3.3 V TTL; console UART is INVERTED (idle LOW).</text>
+
+  <!-- board outline -->
+  <rect x="60" y="110" width="980" height="450" rx="14" fill="#fbfbf6" stroke="#333" stroke-width="3"/>
+
+  <!-- SoC + heatsink -->
+  <rect x="470" y="270" width="230" height="150" rx="10" fill="#cfcfd4" stroke="#333" stroke-width="2"/>
+  <text x="585" y="338" font-size="15" text-anchor="middle" font-weight="bold">SoC heatsink</text>
+  <text x="585" y="358" font-size="12" text-anchor="middle">Atom CE5310 (CE5300 family)</text>
+  <text x="585" y="376" font-size="12" text-anchor="middle">e1000 GBE · AHCI · I2C/GPIO</text>
+
+  <!-- DDR3 -->
+  <rect x="730" y="280" width="120" height="42" rx="4" fill="#e8e8ee" stroke="#333" stroke-width="2"/>
+  <text x="790" y="306" font-size="12" text-anchor="middle">DDR3 RAM</text>
+  <rect x="730" y="336" width="120" height="42" rx="4" fill="#e8e8ee" stroke="#333" stroke-width="2"/>
+  <text x="790" y="362" font-size="12" text-anchor="middle">DDR3 RAM</text>
+
+  <!-- rear I/O (right edge): HDMI / LAN / USB -->
+  <rect x="1010" y="170" width="26" height="34" fill="#d9e6f5" stroke="#333" stroke-width="2"/>
+  <text x="1004" y="164" font-size="12" text-anchor="end">HDMI</text>
+  <rect x="1010" y="240" width="26" height="44" fill="#d9e6f5" stroke="#333" stroke-width="2"/>
+  <text x="1004" y="234" font-size="12" text-anchor="end">LAN (e1000)</text>
+  <rect x="1010" y="330" width="26" height="30" fill="#d9e6f5" stroke="#333" stroke-width="2"/>
+  <rect x="1010" y="372" width="26" height="30" fill="#d9e6f5" stroke="#333" stroke-width="2"/>
+  <text x="1004" y="324" font-size="12" text-anchor="end">USB</text>
+
+  <!-- SATA (left edge) -->
+  <rect x="60" y="250" width="26" height="24" fill="#f5e9d9" stroke="#333" stroke-width="2"/>
+  <rect x="60" y="292" width="26" height="24" fill="#f5e9d9" stroke="#333" stroke-width="2"/>
+  <text x="98" y="266" font-size="12">SATA 1</text>
+  <text x="98" y="308" font-size="12">SATA 2</text>
+  <text x="98" y="330" font-size="11" fill="#777">AHCI 0000:00:0e.0 (2 ports)</text>
+
+  <!-- CR2032 + buzzer -->
+  <circle cx="120" cy="470" r="26" fill="#f0f0f0" stroke="#333" stroke-width="2"/>
+  <text x="120" y="475" font-size="11" text-anchor="middle">CR2032</text>
+  <circle cx="210" cy="470" r="18" fill="#efe7d8" stroke="#333" stroke-width="2"/>
+  <text x="210" y="475" font-size="11" text-anchor="middle">buzzer</text>
+
+  <!-- ============ SERIAL HEADER (upper edge) ============ -->
+  <circle cx="282" cy="110" r="11" fill="#0a7a2f" stroke="#0a7a2f"/>
+  <text x="282" y="115" font-size="12" fill="#fff" text-anchor="middle" font-weight="bold">1</text>
+  <rect x="300" y="96" width="120" height="28" fill="#111" stroke="#333" stroke-width="2"/>
+  <circle cx="324" cy="110" r="6" fill="#fff" stroke="#333"/>
+  <circle cx="348" cy="110" r="6" fill="#fff" stroke="#333"/>
+  <circle cx="372" cy="110" r="6" fill="#fff" stroke="#333"/>
+  <circle cx="396" cy="110" r="6" fill="#fff" stroke="#333"/>
+  <text x="430" y="92" font-size="13" font-weight="bold">SERIAL CONSOLE (4-pin male header, unlabelled)</text>
+  <text x="430" y="142" font-size="11" fill="#777">RX decode confirmed ✓ (inverted 115200 8N1)</text>
+
+  <!-- ============ FAN CONNECTOR (upper edge) ============ -->
+  <rect x="700" y="96" width="96" height="28" fill="#fff" stroke="#333" stroke-width="2" rx="3"/>
+  <circle cx="720" cy="110" r="5" fill="#ddd" stroke="#333"/>
+  <circle cx="744" cy="110" r="5" fill="#ddd" stroke="#333"/>
+  <circle cx="768" cy="110" r="5" fill="#ddd" stroke="#333"/>
+  <circle cx="792" cy="110" r="5" fill="#ddd" stroke="#333"/>
+  <text x="810" y="92" font-size="13" font-weight="bold" fill="#b00">FAN connector (4-pin white) — LIKELY</text>
+  <text x="810" y="142" font-size="11" fill="#b00">do not connect · fan ctrl = LM63 @ i2c-2 0x4c (ADM RE)</text>
+
+  <!-- ============ LOWER EDGE: J1 / CON3 / CON8 / FRONT PANEL ============ -->
+  <!-- J1 2x4 -->
+    <rect x="180" y="536" width="104" height="56" fill="#fff" stroke="#333" stroke-width="2" rx="4"/>
+  <circle cx="206" cy="552" r="6" fill="#fff" stroke="#333"/>
+  <circle cx="230" cy="552" r="6" fill="#fff" stroke="#333"/>
+  <circle cx="254" cy="552" r="6" fill="#fff" stroke="#333"/>
+  <circle cx="206" cy="572" r="6" fill="#fff" stroke="#333"/>
+  <circle cx="230" cy="572" r="6" fill="#fff" stroke="#333"/>
+  <circle cx="254" cy="572" r="6" fill="#fff" stroke="#333"/>
+  <text x="232" y="528" font-size="13" text-anchor="middle" font-weight="bold">J1 — 2x4 header</text>
+  <text x="232" y="612" font-size="12" text-anchor="middle" fill="#555">function unconfirmed</text>
+  <text x="232" y="628" font-size="11" text-anchor="middle" fill="#777">1 GND pin measured; no 3.3 V rail found</text>
+
+  <!-- CON3 -->
+    <rect x="420" y="540" width="88" height="34" fill="#fff" stroke="#333" stroke-width="2" rx="4"/>
+  <circle cx="440" cy="557" r="5" fill="#fff" stroke="#333"/>
+  <circle cx="460" cy="557" r="5" fill="#fff" stroke="#333"/>
+  <circle cx="480" cy="557" r="5" fill="#fff" stroke="#333"/>
+  <text x="464" y="532" font-size="13" text-anchor="middle" font-weight="bold">CON3 — 4-pin white</text>
+  <text x="464" y="596" font-size="12" text-anchor="middle" fill="#555">CONFIRMED: front-panel connector</text>
+  <text x="464" y="612" font-size="11" text-anchor="middle" fill="#b00">NOT the UART</text>
+
+  <!-- CON8 -->
+    <rect x="600" y="544" width="84" height="24" fill="#fbfbf6" stroke="#333" stroke-width="2" stroke-dasharray="4 3" rx="3"/>
+  <circle cx="618" cy="556" r="4" fill="none" stroke="#999"/>
+  <circle cx="634" cy="556" r="4" fill="none" stroke="#999"/>
+  <circle cx="650" cy="556" r="4" fill="none" stroke="#999"/>
+  <circle cx="666" cy="556" r="4" fill="none" stroke="#999"/>
+  <text x="642" y="536" font-size="13" text-anchor="middle" font-weight="bold">CON8 — unpopulated 4 pads</text>
+  <text x="642" y="632" font-size="12" text-anchor="middle" fill="#555">alternative UART/debug candidate</text>
+  <text x="642" y="648" font-size="11" text-anchor="middle" fill="#777">measure before use</text>
+
+  <!-- front panel -->
+    <rect x="800" y="536" width="180" height="56" rx="6" fill="#eef2ef" stroke="#333" stroke-width="2"/>
+  <circle cx="830" cy="564" r="9" fill="#fff" stroke="#333" stroke-width="2"/>
+  <circle cx="862" cy="562" r="5" fill="#2c2" stroke="#333"/>
+  <circle cx="886" cy="562" r="5" fill="#fc0" stroke="#333"/>
+  <text x="890" y="528" font-size="13" text-anchor="middle" font-weight="bold">FRONT PANEL</text>
+  <text x="890" y="612" font-size="12" text-anchor="middle" fill="#555">power button · LEDs · buttons</text>
+  <text x="890" y="628" font-size="11" text-anchor="middle" fill="#777">buttons read on SoC GPIO 11/13/14 (ADM RE)</text>
+
+  <!-- ============ LEGEND ============ -->
+  <g font-size="12">
+    <rect x="60" y="690" width="520" height="140" rx="8" fill="#f2f2f8" stroke="#333" stroke-width="1.5"/>
+    <text x="76" y="714" font-size="13" font-weight="bold">Legend / safety</text>
+    <rect x="76" y="724" width="14" height="14" fill="#fffef7" stroke="#333"/>
+    <text x="96" y="736">confirmed (ADM RE + serial capture)</text>
+    <rect x="76" y="746" width="14" height="14" fill="#fff" stroke="#333" stroke-dasharray="3 2"/>
+    <text x="96" y="758">candidate — measure with multimeter first</text>
+    <rect x="76" y="768" width="14" height="14" fill="#fdeaea" stroke="#b00"/>
+    <text x="96" y="780" fill="#b00">do not connect (likely 3.3/5/12 V or fan rail)</text>
+    <text x="76" y="804" font-size="11" fill="#555">never connect adapter VCC · 3.3 V TTL · common GND · UART idle LOW (inverted)</text>
+    <text x="76" y="820" font-size="11" fill="#555">physical pin order of the serial header is NOT yet recorded — see NEXT-STEPS.md</text>
+  </g>
+
+  <!-- ============ SERIAL HEADER DETAIL ============ -->
+  <g>
+    <rect x="620" y="690" width="500" height="140" fill="#fffef7" stroke="#333" stroke-width="2" rx="8"/>
+    <text x="640" y="714" font-size="14" font-weight="bold">① Serial header detail — signal roles (not physical order)</text>
+    <line x1="640" y1="724" x2="1100" y2="724" stroke="#ccc"/>
+    <text x="640" y="748" font-size="13">board <tspan font-weight="bold">TX</tspan> — confirmed → adapter RX (boot log decoded)</text>
+    <text x="640" y="772" font-size="13">board <tspan font-weight="bold">GND</tspan> — confirmed, wired</text>
+    <text x="640" y="796" font-size="13">board <tspan font-weight="bold">RX</tspan> — ← adapter TX, pending live test</text>
+    <text x="640" y="820" font-size="13" fill="#b00">4th pin: likely 3.3 V / NC — <tspan font-weight="bold">DO NOT CONNECT</tspan></text>
+  </g>
+
+  <text x="30" y="864" font-size="12" fill="#555">Sources: user photos (docs/HARDWARE-AS-202TE.md), decoded boot log (docs/serial-console/), ADM RE (docs/ADM-REVERSE-ENGINEERING.md).</text>
+  <text x="30" y="882" font-size="12" fill="#555">Exact serial-header pin numbering still to be recorded on the live board — docs/serial-console/NEXT-STEPS.md.</text>
+</svg>
