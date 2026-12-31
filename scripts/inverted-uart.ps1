@@ -46,7 +46,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if (-not ('AsInUart.InUart' -as [type])) {
+if (-not ('AsInUart3.InUart' -as [type])) {
   Add-Type -TypeDefinition @'
 using System;
 using System.Text;
@@ -55,7 +55,7 @@ using System.Diagnostics;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-namespace AsInUart {
+namespace AsInUart3 {
 public static class InUart {
   [DllImport("ftd2xx.dll")] public static extern int FT_Open(int deviceNumber, out IntPtr handle);
   [DllImport("ftd2xx.dll", CharSet = CharSet.Ansi)] public static extern int FT_OpenEx([MarshalAs(UnmanagedType.LPStr)] string pArg1, uint flags, out IntPtr handle);
@@ -251,16 +251,16 @@ public static class InUart {
 
 function OpenUart {
   try {
-    $h = [AsInUart.InUart]::Open($ComSerial)
+    $h = [AsInUart3.InUart]::Open($ComSerial)
   } catch [System.DllNotFoundException] {
     throw "ftd2xx.dll not found (install FTDI D2XX driver or copy ftd2xx.dll to System32/SysWOW64 matching PowerShell bitness: $([Environment]::Is64BitProcess))"
   } catch [System.BadImageFormatException] {
     throw "ftd2xx.dll bitness mismatch (PowerShell Is64BitProcess=$([Environment]::Is64BitProcess)); use the matching ftd2xx.dll"
   }
   if ($h -eq [IntPtr]::Zero) {
-    $code = [AsInUart.InUart]::LastError
-    $msg = "FT_Open failed: " + [AsInUart.InUart]::DescribeError($code)
-    $msg += "`n" + [AsInUart.InUart]::DeviceList()
+    $code = [AsInUart3.InUart]::LastError
+    $msg = "FT_Open failed: " + [AsInUart3.InUart]::DescribeError($code)
+    $msg += "`n" + [AsInUart3.InUart]::DeviceList()
     $msg += "`nhints: close PuTTY/any app using COM4; unplug/replug the FT232; try -ComSerial <serial>; check Device Manager port; do not run under a different bitness than the D2XX DLL"
     throw $msg
   }
@@ -270,15 +270,15 @@ function OpenUart {
 function Get-Capture {
   param($Seconds, $IdleRaw)
   $h = OpenUart
-  $r = [AsInUart.InUart]::Config($h, 800000, $IdleRaw)
+  $r = [AsInUart3.InUart]::Config($h, 800000, $IdleRaw)
   $idx = New-Object 'System.Collections.Generic.List[int]'
   $lvl = New-Object 'System.Collections.Generic.List[byte]'
   $total = [long]0; $prev = -1
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
-  [AsInUart.InUart]::Sample($h, [int]($Seconds * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
+  [AsInUart3.InUart]::Sample($h, [int]($Seconds * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
   $sw.Stop()
-  [AsInUart.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
-  [AsInUart.InUart]::Close($h) | Out-Null
+  [AsInUart3.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
+  [AsInUart3.InUart]::Close($h) | Out-Null
   [pscustomobject]@{
     Idx = $idx; Lvl = $lvl; Total = $total
     Rate = ($total * 1000.0 / [Math]::Max(1, $sw.ElapsedMilliseconds))
@@ -305,10 +305,10 @@ switch ($Mode) {
     $ia = $cap.Idx.ToArray(); $la = $cap.Lvl.ToArray()
     if ($K -gt 0) {
       $stats = ''
-      $text = [AsInUart.InUart]::DecodeFixed($ia, $la, $K, $cap.Rate, [ref]$stats)
+      $text = [AsInUart3.InUart]::DecodeFixed($ia, $la, $K, $cap.Rate, [ref]$stats)
     } else {
       $stats = ''
-      $text = [AsInUart.InUart]::DecodeAll($ia, $la, $cap.Rate, [ref]$stats)
+      $text = [AsInUart3.InUart]::DecodeAll($ia, $la, $cap.Rate, [ref]$stats)
     }
     "DECODED: $stats"
     if ($OutBase -ne 'none' -and $text.Length -gt 0) {
@@ -321,32 +321,32 @@ switch ($Mode) {
 
   'send' {
     $h = OpenUart
-    [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
+    [AsInUart3.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
     $idx = New-Object 'System.Collections.Generic.List[int]'
     $lvl = New-Object 'System.Collections.Generic.List[byte]'
     $total = [long]0; $prev = -1
-    [AsInUart.InUart]::Sample($h, 400, $idx, $lvl, [ref]$total, [ref]$prev)   # baseline / drain FIFO
+    [AsInUart3.InUart]::Sample($h, 400, $idx, $lvl, [ref]$total, [ref]$prev)   # baseline / drain FIFO
     foreach ($ch in $Text.ToCharArray()) {
-      $frame = [AsInUart.InUart]::TxFrame($ch, 7, $IdleRaw)
-      [AsInUart.InUart]::Tx($h, $frame)
+      $frame = [AsInUart3.InUart]::TxFrame($ch, 7, $IdleRaw)
+      [AsInUart3.InUart]::Tx($h, $frame)
       Start-Sleep -Milliseconds 2
     }
     "sent: '$($Text -replace "`r", '\r' -replace "`n", '\n')' ($($Text.Length) chars) - waiting $WaitAfter s..."
-    [AsInUart.InUart]::Sample($h, [int]($WaitAfter * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
-    [AsInUart.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
-    [AsInUart.InUart]::Close($h) | Out-Null
+    [AsInUart3.InUart]::Sample($h, [int]($WaitAfter * 1000), $idx, $lvl, [ref]$total, [ref]$prev)
+    [AsInUart3.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
+    [AsInUart3.InUart]::Close($h) | Out-Null
     $ia = $idx.ToArray(); $la = $lvl.ToArray()
     $rate = $total * 1000.0 / [Math]::Max(1, [double]$WaitAfter * 1000 + 400)
     $kk = if ($K -gt 0) { $K } else { 6.90 }
     $stats = ''
-    $text = [AsInUart.InUart]::DecodeFixed($ia, $la, $kk, $rate, [ref]$stats)
+    $text = [AsInUart3.InUart]::DecodeFixed($ia, $la, $kk, $rate, [ref]$stats)
     "REPLY ($stats):"
     if ($text.Length -gt 0) { $text } else { '(no data received)' }
   }
 
   'terminal' {
     $h = OpenUart
-    [AsInUart.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
+    [AsInUart3.InUart]::Config($h, 800000, $IdleRaw) | Out-Null
     $idx = New-Object 'System.Collections.Generic.List[int]'
     $lvl = New-Object 'System.Collections.Generic.List[byte]'
     $total = [long]0; $prev = -1
@@ -360,12 +360,12 @@ switch ($Mode) {
     "tips: Enter sends CR | common characters are sent as keystrokes | this script never writes to flash."
     try {
       while ($true) {
-        [AsInUart.InUart]::Sample($h, 20, $idx, $lvl, [ref]$total, [ref]$prev)
+        [AsInUart3.InUart]::Sample($h, 20, $idx, $lvl, [ref]$total, [ref]$prev)
         if ($idx.Count -gt 0 -and $total -gt 0) {
           $rate = $total * 1000.0 / $swAll.ElapsedMilliseconds
           $ia = $idx.ToArray(); $la = $lvl.ToArray()
           $stats = ''
-          $text = [AsInUart.InUart]::DecodeFixed($ia, $la, $kk, $rate, [ref]$stats)
+          $text = [AsInUart3.InUart]::DecodeFixed($ia, $la, $kk, $rate, [ref]$stats)
           if ($text.Length -gt $lastLen) {
             $new = $text.Substring($lastLen)
             [Console]::Write($new)
@@ -381,16 +381,16 @@ switch ($Mode) {
           elseif ($key.Key -eq [System.ConsoleKey]::Backspace) { $ch = [char]8 }
           elseif ($key.KeyChar -ne [char]0) { $ch = $key.KeyChar }
           if ($ch -ne [char]0) {
-            $frame = [AsInUart.InUart]::TxFrame($ch, 7, $IdleRaw)
-            [AsInUart.InUart]::Tx($h, $frame)
+            $frame = [AsInUart3.InUart]::TxFrame($ch, 7, $IdleRaw)
+            [AsInUart3.InUart]::Tx($h, $frame)
             [void]$logSb.Append("<TX:$([int]$ch)>")
             Start-Sleep -Milliseconds 2
           }
         }
       }
     } finally {
-      [AsInUart.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
-      [AsInUart.InUart]::Close($h) | Out-Null
+      [AsInUart3.InUart]::FT_SetBitMode($h, 0, 0) | Out-Null
+      [AsInUart3.InUart]::Close($h) | Out-Null
       [Console]::TreatControlCAsInput = $false
       ""
       "session closed. $($logSb.Length) chars in log."
