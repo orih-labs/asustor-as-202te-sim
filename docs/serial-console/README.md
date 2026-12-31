@@ -18,8 +18,11 @@ through COM4 (FTDI FT232 USB-serial adapter) on this PC.
   (and a regular terminal only works when wired at the normal point).
 - The decoded signal starts with the Linux kernel log:
   `[    0.000000] Initializing cgroup subsys cpuset ...` → confirms it is the console.
-- Wiring: adapter **RX → board TX pin**, adapter **GND → board GND** (3 wires; VCC not
-  connected). Tool v2 detects the polarity automatically.
+- Wiring: adapter **RX → pin 3 (board TX)**, adapter **TX → pin 1 (board RX)**, GND →
+  pin 2. Header pinout (per `../board-pinout.svg`, counted from the RAM side toward the
+  front): **1 = RX, 2 = GND, 3 = TX, 4 = VCC (~3.3 V, do not connect)**. At rest all
+  non-GND pins sit at ~3.3 V — a multimeter cannot tell TX from RX; the identifier is
+  the boot data burst. Tool v2 detects the polarity automatically.
 
 ## Boot flow observed (summary; full log in `boot-log-3.5.9.RWM1.txt` / `boot2.decoded.txt`)
 

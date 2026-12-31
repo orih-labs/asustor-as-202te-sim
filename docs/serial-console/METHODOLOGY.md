@@ -158,10 +158,29 @@ This led to tool v2.
   48,185 chars, pol=normal, k=6.89 (≈117 kbaud; deviation = FT232 clock).
   File: `boot2.decoded.txt` (sanitized) — published copy under `captures/19_...`.
 
-### 8.5 Open items
-- Map the physical position of each connection point on the header (silkscreen/pin order).
-- ~~Confirm sending (`send`/`terminal`) against the ttyS0 getty~~ → solved with
-  `uart-terminal.ps1` (see §8.6); real interaction happens during boot (CEFDK/RedBoot).
+### 8.5 Serial header pinout (per docs/board-pinout.svg orientation)
+
+Serial header, 4 pins, viewed in the orientation of `docs/board-pinout.svg`,
+counted **from the RAM side toward the front/case** (matches the order reported
+for other ASUSTOR models):
+
+| Pin | Function | Idle voltage (NAS on) | Boot behavior |
+|---|---|---|---|
+| 1 | **RX** (board UART input) | ~3.3 V (floats high) | silent (listens) |
+| 2 | **GND** | 0 V | — |
+| 3 | **TX** (board UART output, console) | ~3.3 V | the boot data burst (decodes the full boot log) |
+| 4 | **VCC** (~3.3 V) | ~3.3 V | do not connect to the adapter |
+
+Verified wiring: adapter RX ↔ pin 3 (board TX), adapter TX ↔ pin 1 (board RX),
+GND ↔ pin 2. A multimeter cannot tell pin 1 from pin 3 at rest (both ~3.3 V);
+the identifier is the boot data burst (§8.2).
+
+**Open question (two-polarity finding):** session 1 (inverted decode) and session 2
+(normal decode) used different wiring. If both sessions had the adapter RX on pin 3,
+the polarity difference needs another explanation (level/contention); if session 1 had
+the adapter RX on pin 1, then pin 1 carries a console OUTPUT too (second UART or a
+buffered/inverted tap of the console trace — the SoC exposes ttyS0/1/2). To be
+resolved by recording which physical pin carried the adapter RX in each session.
 
 ### 8.6 The bit-bang TX is 2x SLOW — and the plain-UART terminal solution (`uart-terminal.ps1`)
 
