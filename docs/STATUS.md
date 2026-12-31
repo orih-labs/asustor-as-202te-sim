@@ -122,15 +122,22 @@
   Alpine 3.25.1 + SSH (`captures/25_...-PASS.log`). Chain closed offline:
   real dump -> verified layout -> real fwupdate custom update over factory
   layout -> post-flash payload boots and kexecs into Alpine.
+- **Recovery runbook** documented in `docs/RECOVERY-RUNBOOK.md`, built from
+  the verified dump: CEFDK shell commands proven in the factory bootloader
+  itself (`spi_flash rd/wr`, `ymodem`, `tftp`, `ip set`, `md5`/`sha`,
+  `mfh`, `bootflash`/`bootkernel`), plus the external SPI programmer option —
+  the concrete gate before any real flash write.
 - Repository synced at https://github.com/orih-labs/asustor-as-202te-sim.
 
 ## Blockers / open items
 
 - **Real 16 MB SPI flash dump obtained and verified** (`local-runs/mtd0.bin`,
   gitignored); the previously unknown MFH entry ranges are now resolved in
-  `captures/21_flash-layout-verified.md`. What remains before touching the
-  NAS is a **proven recovery path** (and end-to-end CEFDK loader validation,
-  which QEMU cannot emulate).
+  `captures/21_flash-layout-verified.md`. A documented recovery path exists
+  (`docs/RECOVERY-RUNBOOK.md`, from the bootloader's own command set) —
+  rehearsing it on hardware (TFTP/YMODEM restore + md5 verify) is the last
+  gate before any real flash write. CEFDK loader validation on hardware
+  remains after that.
 - Serial **TX** path (`inverted-uart.ps1 send/terminal`) still needs a live
   check (press Enter at the ADM console prompt) and confirmation of the
   board-side RX/TX wiring.
