@@ -74,6 +74,12 @@ See `docs/ADM-REVERSE-ENGINEERING.md` for full details and evidence.
   (`/dev/msr0..3`).
 - GPIO: CE5300 GPIO controller `8086:2e67` (4 banks x 32 GPIO); buttons read
   GPIO 11/13/14; LEDs via `asleddrv` (`/proc/asled`) + CE5300 GPIO.
+- SDIO/eMMC: the SoC has an SDIO host controller (PCI `01:1b.00`, IRQ link
+  `LMMC`/37) but it is **unbonded — no SD slot on the board**: no mmc/sdio/sdhci
+  in `dmesg`, `/sys/class/mmc_host/` empty (user-verified 2026-12-31). The
+  bootloader reports `eMMC not in service` — this board boots from SPI-NOR
+  (S25FL129P1 16 MiB) instead of eMMC (SoC capability unused, like the PCIe x1
+  root port `00:1c.0`).
 - Buzzer: `/proc/asbuzzer` (`asbuzzer` module only loaded on AS65xx models);
   AU6004T USB box driver (`/proc/au6004t/{fan,led}`) targets a USB device
   `174c:3074`, likely external ASUSTOR USB expansion boxes.
