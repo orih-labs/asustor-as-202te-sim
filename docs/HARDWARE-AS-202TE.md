@@ -142,6 +142,4 @@ visible and confirmed:
 `docs/board-pinout.svg` (v3) matches this layout in English with
 non-overlapping components and numbered callouts ①–⑫.
 
-To version the photo itself, save the original JPEG as
-`docs/photos/board-top-2026-12-31.jpg` (nothing is committed until it is
-actually added).
+![Board pin-location diagram (v3)](board-pinout.svg)
