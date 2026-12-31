@@ -431,7 +431,7 @@
   <!-- Card 1: Serial console -->
   <g>
     <rect x="620" y="102" width="664" height="132" rx="8" fill="#ffffff" stroke="#0b7a37" stroke-width="1.8"/>
-    <text x="640" y="128" font-size="14" font-weight="700" fill="#0b7a37">? 4-pin black header near processor (UART ttyS0)</text>
+    <text x="640" y="128" font-size="14" font-weight="700" fill="#0b7a37">■ 4-pin black header near processor (UART ttyS0)</text>
     <line x1="640" y1="138" x2="1264" y2="138" stroke="#dee2e6"/>
     <text x="640" y="150" font-size="12.5" fill="#212529"> Location: directly above the SoC heatsink, below/left of the <tspan font-weight="700">2R2</tspan> inductor.</text>
     <text x="640" y="172" font-size="12.5" fill="#212529"> Confirmed: <tspan font-weight="700">115200 8N1 NORMAL polarity</tspan> (start LOW, idle 3.3 V) - boot decodes 100%.</text>
