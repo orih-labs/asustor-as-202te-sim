@@ -75,6 +75,20 @@ def prepare_sysroot():
     with open(os.path.join(SYSROOT, "dev", "mtd0"), "r+b") as f:
         f.seek(MFH_OFF)
         f.write(mfhtool.build_raw())
+    # optionally seed the fake flash with the VERIFIED FACTORY DUMP (mtd0.bin):
+    # runs the update on top of the real factory layout (no MFH, CEFDK bootprop)
+    base = os.environ.get("SIM_FLASH_BASE")
+    if base:
+        if not os.path.exists(base):
+            die(f"SIM_FLASH_BASE not found: {base}")
+        data = open(base, "rb").read()
+        if len(data) != FLASH_SIZE:
+            die(f"SIM_FLASH_BASE dump size {len(data)} != {FLASH_SIZE}")
+        with open(os.path.join(SYSROOT, "dev", "mtd0"), "r+b") as f:
+            f.seek(0)
+            f.write(data)
+        print(f"SIM_FLASH_BASE: fake flash seeded from {base}")
+        print(f"  factory bootprop 0x80170-0x80200 before update: {data[0x80170:0x80200].hex()}")
     # stale tmp files from previous experiments
     tmpd = os.path.join(SYSROOT, "volmain", ".@tmp")
     for name in os.listdir(tmpd):
@@ -145,6 +159,8 @@ def main():
         flash = open(os.path.join(SYSROOT, "dev", "mtd0"), "rb").read()
         if len(flash) != FLASH_SIZE:
             die("fake flash size changed")
+        if os.environ.get("SIM_FLASH_BASE"):
+            print(f"  factory bootprop 0x80170-0x80200 after update: {flash[0x80170:0x80200].hex()}")
 
         raw_mfh = flash[MFH_OFF:MFH_OFF + mfhtool.RAW_SIZE]
         entries = parse_entries(raw_mfh)
