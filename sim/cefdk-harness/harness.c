@@ -128,6 +128,16 @@ static void copy_bytes(u32 dst, const char *src, u32 n)
 /* the handler under test: int handler(int argc, char **argv) */
 typedef int (*cmd_fn)(int, char **);
 
+/* custom write hook installed on the CEFDK libc console stream ops table
+ * (0xcb3b0 + 0xc): emits the bytes on the QEMU serial port (COM1). */
+static int my_write(void *f, const char *buf, unsigned int len)
+{
+    (void)f;
+    for (unsigned int i = 0; i < len; i++)
+        outb(0x3F8, (unsigned char)buf[i]);
+    return (int)len;
+}
+
 void harness_main(void)
 {
     setup_idt();
@@ -154,7 +164,8 @@ void harness_main(void)
 
     static char a0[] = "spi_flash";
     static char a1[] = "info";
-    static char *argv[] = { a0, a1, 0 };
+    static char *argv1[] = { a0, 0 };
+    static char *argv2[] = { a0, a1, 0 };
     cmd_fn fn = (cmd_fn)0x813eef;
     /* initialise the CEFDK libc console stream (0xdb46c: lazy open of
      * "/dev/tty" -> stdout fd in 0xcb3c4) */
@@ -163,8 +174,13 @@ void harness_main(void)
       puts_("stdout fd#1="); hex((u32)fd);
       fd = init_stdout();
       puts_(" fd#2="); hex((u32)fd); putc_('\n'); }
-    puts_("CALLING spi_flash handler (argc=2 argv=spi_flash info)\n");
-    int rc = fn(2, argv);
-    puts_("RETURNED rc="); hex((u32)rc); putc_('\n');
+    /* redirect the CEFDK console stream write hook to the serial port */
+    *(volatile u32 *)0xcb3bc = (u32)&my_write;
+    puts_("CALLING spi_flash (argc=1 -> usage)\n");
+    int rc1 = fn(1, argv1);
+    puts_("RETURNED rc="); hex((u32)rc1); putc_('\n');
+    puts_("CALLING spi_flash info (argc=2)\n");
+    int rc2 = fn(2, argv2);
+    puts_("RETURNED rc="); hex((u32)rc2); putc_('\n');
     finish(0);
 }

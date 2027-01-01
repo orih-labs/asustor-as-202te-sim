@@ -5,10 +5,16 @@ qemu exit: 1 (isa-debug-exit: harness returned 0)
 HARNESS-START
 segments loaded (s1@0xF0000, helpers@0xC0000, shell@0x800000), probe patched
 stdout fd#1=ffffffff fd#2=00000000
-CALLING spi_flash handler (argc=2 argv=spi_flash info)
+CALLING spi_flash (argc=1 -> usage)
+RETURNED rc=00000001
+CALLING spi_flash info (argc=2)
 RETURNED rc=00000001
 
 HARNESS-EXIT 00000000
 --- serial ---
 SERIAL
-RESULT: PASS (real CEFDK spi_flash handler executed in QEMU; rc=1 for 'spi_flash info')
+Usage:
+  spi_flash <info>  -- print basic info of SPI Flash
+  spi_flash <rd|wr> <addr> <buffer> <size>  -- read/write data from/to SPI Flash
+Coming soon! Please be patient. :-)
+RESULT: PASS (real CEFDK spi_flash handler executed in QEMU; usage + 'info' output captured on serial; rc=1)

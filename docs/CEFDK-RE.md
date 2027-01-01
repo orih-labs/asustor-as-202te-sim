@@ -161,10 +161,21 @@ probe, compares `argv[1]` against `"info"`, runs the printf helper path
 and returns **rc=1** without any fault (capture 38,
 `sim/cefdk-harness/run_harness.sh` -> `RESULT: PASS`).
 
+Console capture (SOLVED): the CEFDK libc stream ops table lives at
+`0xcb3b0` and its write hook at `+0xc` (`0xdb374`, a \n-translation
+wrapper). The harness replaces that pointer with its own `my_write`
+(outb to COM1) - then the real printf emits on the QEMU serial. Observed
+output from the real handler (capture 38):
+
+    Usage:
+      spi_flash <info>  -- print basic info of SPI Flash
+      spi_flash <rd|wr> <addr> <buffer> <size>  -- read/write data from/to SPI Flash
+    Coming soon! Please be patient. :-)
+
+(usage from `argc=1`, then the `info` reply; both return rc=1).
+
 Open items:
-- console text capture: the printf path executes (the `0xe8517` formatter
-  runs through `0xebaf2`/`0xdb83f`), but the CEFDK console device putc
-  hook is not wired by our init-only harness (it is set up by the S1 boot
-  path); output currently produced is not emitted on the QEMU serial.
 - hardware probe/registry: could call the S1 init or fabricate the
-  device structure to run unpatched probes and the rd/wr paths.
+  device structure to run unpatched probes and the rd/wr paths (the
+  probe 0xeaf8a is currently stubbed with a synthetic flash ID, and the
+  rd/wr low-level flash access would need the SPI controller model).

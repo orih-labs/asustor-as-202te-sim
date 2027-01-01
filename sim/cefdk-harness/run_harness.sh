@@ -56,13 +56,17 @@ cat "$WORK/serial.log" 2>/dev/null || true
 
 ok=1
 grep -q "segments loaded" "$WORK/debugcon.log" || { echo "FAIL: segments not loaded"; ok=0; }
-grep -q "CALLING spi_flash handler" "$WORK/debugcon.log" || { echo "FAIL: handler not called"; ok=0; }
-grep -q "RETURNED rc=00000001" "$WORK/debugcon.log" || { echo "FAIL: unexpected handler return"; ok=0; }
+grep -q "CALLING spi_flash (argc=1 -> usage)" "$WORK/debugcon.log" || { echo "FAIL: handler not called"; ok=0; }
+grep -q "CALLING spi_flash info" "$WORK/debugcon.log" || { echo "FAIL: handler not called"; ok=0; }
+[ "$(grep -c 'RETURNED rc=00000001' "$WORK/debugcon.log")" = 2 ] || { echo "FAIL: unexpected handler return"; ok=0; }
+grep -q "Coming soon! Please be patient" "$WORK/serial.log" || { echo "FAIL: info output missing on serial"; ok=0; }
+grep -q "Usage:" "$WORK/serial.log" || { echo "FAIL: usage output missing on serial"; ok=0; }
+grep -q "spi_flash <rd|wr> <addr> <buffer> <size>" "$WORK/serial.log" || { echo "FAIL: usage line missing on serial"; ok=0; }
 grep -q "HARNESS-EXIT 00000000" "$WORK/debugcon.log" || { echo "FAIL: harness did not exit cleanly"; ok=0; }
 grep -q "FAULT" "$WORK/debugcon.log" && { echo "FAIL: fault occurred"; ok=0; }
 
 if [ "$ok" = 1 ]; then
-    echo "RESULT: PASS (real CEFDK spi_flash handler executed in QEMU; rc=1 for 'spi_flash info')"
+    echo "RESULT: PASS (real CEFDK spi_flash handler executed in QEMU; usage + 'info' output captured on serial; rc=1)"
 else
     echo "RESULT: FAIL"
     exit 1
