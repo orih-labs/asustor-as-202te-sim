@@ -135,3 +135,36 @@ At the CEFDK `shell>` prompt, `ord`/`dump -s` can read the materialized
 runtime image out of RAM (find the load address via `mfh list` +
 `s1` behavior), which would allow completing the low-level RE offline.
 This touches nothing on flash.
+
+
+## QEMU harness: running the real spi_flash handler (capture 38)
+
+`sim/cefdk-harness/` is a bare-metal multiboot harness (32-bit protected
+mode, no OS) that loads the reconstructed runtime segments at their VMAs
+and calls the REAL shell command handler:
+
+- S1 @ 0xF0000, helpers @ 0xC0000, shell @ 0x800000 (from
+  `sim/cefdk_runtime.py`).
+- **Paging workaround**: QEMU maps `0xC0000..0xFFFFF` as ROM (option
+  ROM/BIOS); the CEFDK memory map has RAM there. The harness enables 4KB
+  paging (4MB PSE pages above 4MB): `0xC0000..0xEFFFF -> 0x200000` and
+  `0xF0000..0xFFFFF -> 0x240000`.
+- The hardware probe `0xeaf8a` (device registry is built by S1 boot init;
+  not present here) is patched with a 14-byte stub returning a synthetic
+  SPI flash ID, so the handler proceeds to argument parsing.
+- The CEFDK libc console stream is lazily opened via `0xdb46c`
+  (`open("/dev/tty")`, fd in `0xcb3c4`) — invoked by the harness.
+
+Result: the real handler (`0x813eef`) executes the `spi_flash` command
+with `argv = {"spi_flash", "info"}`: it compares `argv[0]`, runs the
+probe, compares `argv[1]` against `"info"`, runs the printf helper path
+and returns **rc=1** without any fault (capture 38,
+`sim/cefdk-harness/run_harness.sh` -> `RESULT: PASS`).
+
+Open items:
+- console text capture: the printf path executes (the `0xe8517` formatter
+  runs through `0xebaf2`/`0xdb83f`), but the CEFDK console device putc
+  hook is not wired by our init-only harness (it is set up by the S1 boot
+  path); output currently produced is not emitted on the QEMU serial.
+- hardware probe/registry: could call the S1 init or fabricate the
+  device structure to run unpatched probes and the rd/wr paths.
