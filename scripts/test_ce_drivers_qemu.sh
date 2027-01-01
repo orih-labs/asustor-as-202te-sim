@@ -33,8 +33,9 @@ t = tarfile.open('linux-lts.apk')
 vmlinuz = [x for x in t.getmembers() if x.name.endswith('boot/vmlinuz-lts')]
 if vmlinuz:
     t.extract(vmlinuz[0], '.')
+want = ('i2c-core.ko.gz', 'i2c-smbus.ko.gz', 'spi-nor.ko.gz', 'm25p80.ko.gz')
 core = [x for x in t.getmembers()
-        if x.name.endswith('i2c-core.ko.gz') or x.name.endswith('i2c-smbus.ko.gz')]
+        if any(x.name.endswith(w) for w in want)]
 t.extractall('.', members=core)
 PY
     cp "lib/modules/${LTS_VER}-0-lts/kernel/drivers/i2c/i2c-core.ko.gz" .

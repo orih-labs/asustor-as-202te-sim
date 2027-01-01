@@ -88,19 +88,22 @@ fi
 echo "== building modules =="
 BUILD="$WORK/build"
 rm -rf "$BUILD"; mkdir -p "$BUILD"
-# gpio: flat build with its own Kbuild; i2c: single-dir build
-cp "$ROOT"/drivers-ce/gpio/intelce-gpio.c "$ROOT"/drivers-ce/gpio/Kbuild \
-    "$BUILD"/
+# One flat build dir with a combined Kbuild so all five CE modules are
+# produced in a single modules pass (per-module Kbuilds would overwrite
+# each other and leave only the last one built).
+cp "$ROOT"/drivers-ce/gpio/intelce-gpio.c \
+   "$ROOT"/drivers-ce/watchdog/intelce-wdt.c \
+   "$ROOT"/drivers-ce/spi/ce5xx-sflash.c \
+   "$SRC"/i2c-pxa.c "$SRC"/i2c-pxa-pci.c \
+   "$BUILD"/
+cat > "$BUILD/Kbuild" <<'KBLD'
+obj-m += i2c-pxa.o i2c-pxa-pci.o intelce_gpio.o intelce_wdt.o ce5xx_sflash.o
+intelce_gpio-y  := intelce-gpio.o
+intelce_wdt-y   := intelce-wdt.o
+ce5xx_sflash-y  := ce5xx-sflash.o
+KBLD
 make -C "$KDIR" M="$BUILD" modules
-cp "$SRC"/*.c "$SRC"/*.h "$SRC"/Kbuild "$BUILD"/ 2>/dev/null || true
-# watchdog: flat build with its own Kbuild
-cp "$ROOT"/drivers-ce/watchdog/intelce-wdt.c "$ROOT"/drivers-ce/watchdog/Kbuild \
-    "$BUILD"/
-make -C "$KDIR" M="$BUILD" modules
-# spi-flash controller: flat build with its own Kbuild
-cp "$ROOT"/drivers-ce/spi/ce5xx-sflash.c "$ROOT"/drivers-ce/spi/Kbuild \
-    "$BUILD"/
-make -C "$KDIR" M="$BUILD" modules
+rm -f "$OUT"/*.ko
 cp "$BUILD"/*.ko "$OUT"/
 
 # Optional QEMU-test build: same sources with CE_QEMU_TEST, which adds
@@ -115,7 +118,7 @@ for pair in \
     "watchdog:intelce_wdt" \
     "spi:ce5xx_sflash"; do
     d="${pair%%:*}"; m="${pair##*:}"
-    rm -f "$BUILD_TEST"/*.o "$BUILD_TEST"/*.ko
+    rm -rf "$BUILD_TEST"; mkdir -p "$BUILD_TEST"
     cp "$ROOT/drivers-ce/$d/"*.c "$ROOT/drivers-ce/$d/Kbuild" "$BUILD_TEST"/ 2>/dev/null
     make -C "$KDIR" M="$BUILD_TEST" modules \
         KCFLAGS="-DCE_QEMU_TEST" >/dev/null 2>&1 \
