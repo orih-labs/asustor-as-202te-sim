@@ -1,0 +1,23 @@
+  ok: test64k md5 == fcd6bcb56c1689fcef28b57c22475bad
+  ok: backup md5 in RAM == factory md5
+  ok: flash read-back md5 == factory md5
+  ok: flash untouched (read-only)
+  ok: spi_flash rd reports success
+  rehearsal: PASS
+  ok: write (with 1-bits) over non-erased area warns about AND corruption
+  NOR trap demo: PASS
+  ok: restore: RAM backup md5 == factory
+  ok: flash restored byte-identical to factory
+  ok: CEFDK region untouched and matches the verified value
+  ok: read-back md5 == factory md5
+  restore drill: PASS
+  ok: mfh list shows cefdk_s1
+  ok: mfh list shows cefdk_s2
+  ok: mfh list shows plat_params
+  ok: mfh list shows bootloader
+  ok: mfh list shows bl_params
+  ok: mfh list shows splash
+  ok: mfh list shows kernel
+  ok: mfh list shows ramdisk
+  mfh list: PASS
+RESULT: PASS (CEFDK recovery runbook rehearsal + restore drill, offline)
