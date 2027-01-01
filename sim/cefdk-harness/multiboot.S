@@ -100,3 +100,42 @@ shell_blob_end:
 s1_blob_start:
     .incbin "s1.bin"
 s1_blob_end:
+
+/* Virtual SPI flash backend stubs (copied over 0xeaef7 read / 0xeaeb2 write
+ * in the helpers segment): args (buf, addr, size, extra), flash RAM at
+ * physical/virtual 0x300000. */
+.section .text
+.global spi_rd_stub, spi_rd_stub_end, spi_wr_stub, spi_wr_stub_end
+spi_rd_stub:
+    push %esi
+    push %edi
+    push %ecx
+    mov 16(%esp), %edi
+    mov 20(%esp), %esi
+    add $0x300000, %esi
+    mov 24(%esp), %ecx
+    cld
+    rep movsb
+    xor %eax, %eax
+    pop %ecx
+    pop %edi
+    pop %esi
+    ret
+spi_rd_stub_end:
+
+spi_wr_stub:
+    push %esi
+    push %edi
+    push %ecx
+    mov 16(%esp), %esi
+    mov 20(%esp), %edi
+    add $0x300000, %edi
+    mov 24(%esp), %ecx
+    cld
+    rep movsb
+    xor %eax, %eax
+    pop %ecx
+    pop %edi
+    pop %esi
+    ret
+spi_wr_stub_end:

@@ -13,6 +13,10 @@ CALLING spi_flash rd <bad addr> (argc=5)
 RETURNED rc=00000003
 CALLING spi_flash wr <bad size> (argc=5)
 RETURNED rc=00000003
+CALLING spi_flash rd 0x0 0x500000 0x10 (real rd branch, virtual flash)
+RETURNED rc=00000001 RD-MATCH
+CALLING spi_flash wr 0x10 0x500000 0x4 (real wr branch, virtual flash)
+RETURNED rc=00000001 WR-MATCH
 
 HARNESS-EXIT 00000000
 --- serial ---
@@ -25,4 +29,4 @@ Invalid SPI NOR addr in bytes: 'zzz'
 parseNum(argv[2], &addr, "SPI NOR addr in bytes") failed
 Invalid size to write in bytes: 'zzz'
 parseNum(argv[4], &size, "size to write in bytes") failed
-RESULT: PASS (real CEFDK spi_flash handler: usage, info and rd/wr error paths executed; output captured on serial)
+RESULT: PASS (real CEFDK spi_flash handler: usage, info, error paths and real rd/wr against the virtual flash)

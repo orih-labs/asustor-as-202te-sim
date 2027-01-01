@@ -117,6 +117,8 @@ static void setup_paging(void)
 extern char helpers_blob_start[], helpers_blob_end[];
 extern char shell_blob_start[], shell_blob_end[];
 extern char s1_blob_start[], s1_blob_end[];
+extern char spi_rd_stub[], spi_rd_stub_end[];
+extern char spi_wr_stub[], spi_wr_stub_end[];
 
 static void copy_bytes(u32 dst, const char *src, u32 n)
 {
@@ -200,5 +202,35 @@ void harness_main(void)
     puts_("CALLING spi_flash wr <bad size> (argc=5)\n");
     int rc4 = fn(5, argv4);
     puts_("RETURNED rc="); hex((u32)rc4); putc_('\n');
+
+    /* ---- virtual flash backend (0x300000) + real rd/wr paths ---- */
+    for (int i = 0; i < 0x100; i++)
+        ((volatile u8 *)0x300000)[i] = (u8)(i ^ 0x5A);
+    copy_bytes(0xeaef7, spi_rd_stub, (u32)(spi_rd_stub_end - spi_rd_stub));
+    copy_bytes(0xeaeb2, spi_wr_stub, (u32)(spi_wr_stub_end - spi_wr_stub));
+
+    static char r2[] = "rd", r3[] = "0x0", r4[] = "0x500000", r5[] = "0x10";
+    static char *argv5[] = { a0, r2, r3, r4, r5, 0 };
+    puts_("CALLING spi_flash rd 0x0 0x500000 0x10 (real rd branch, virtual flash)\n");
+    int rc5 = fn(5, argv5);
+    puts_("RETURNED rc="); hex((u32)rc5);
+    {
+        int ok = 1;
+        for (int i = 0; i < 0x10; i++)
+            if (((volatile u8 *)0x500000)[i] != (u8)(i ^ 0x5A)) ok = 0;
+        puts_(ok ? " RD-MATCH\n" : " RD-MISMATCH\n");
+    }
+
+    static char w2[] = "wr", w3[] = "0x10", w4[] = "0x500000", w5[] = "0x4";
+    static char *argv6[] = { a0, w2, w3, w4, w5, 0 };
+    puts_("CALLING spi_flash wr 0x10 0x500000 0x4 (real wr branch, virtual flash)\n");
+    int rc6 = fn(5, argv6);
+    puts_("RETURNED rc="); hex((u32)rc6);
+    {
+        int ok = 1;
+        for (int i = 0; i < 4; i++)
+            if (((volatile u8 *)0x300010)[i] != (u8)(i ^ 0x5A)) ok = 0;
+        puts_(ok ? " WR-MATCH\n" : " WR-MISMATCH\n");
+    }
     finish(0);
 }

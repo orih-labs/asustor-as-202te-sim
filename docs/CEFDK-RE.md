@@ -164,6 +164,15 @@ the harness invokes the real handler (`0x813eef`) four times:
 | `spi_flash info` | 1 | `Coming soon! Please be patient. :-)` |
 | `spi_flash rd zzz 0x200000 0x10` | 3 | `Invalid SPI NOR addr in bytes: 'zzz'` + `parseNum(argv[2], &addr, "SPI NOR addr in bytes") failed` |
 | `spi_flash wr 0x0 0x200000 zzz` | 3 | `Invalid size to write in bytes: 'zzz'` + `parseNum(argv[4], &size, "size to write in bytes") failed` |
+| `spi_flash rd 0x0 0x500000 0x10` | 1 | (no message) buffer at 0x500000 == virtual flash bytes (RD-MATCH) |
+| `spi_flash wr 0x10 0x500000 0x4` | 1 | virtual flash at 0x10 updated from buffer (WR-MATCH) |
+
+For the rd/wr data paths the harness replaces the low-level flash
+backend functions (`0xeaef7` read / `0xeaeb2` write, which need the S1
+device registry) with tiny stubs that copy to/from a virtual flash buffer
+at 0x300000; the handler's real argument parsing, dispatch and return
+path run unmodified. The success checks are DRAM comparisons in the
+harness (`RD-MATCH`, `WR-MATCH`).
 
 The error paths exercise the real `rd`/`wr` branches (compare argv[1]
 against "rd"/"wr", argc==5, parseNum with its printf format) - all
@@ -183,10 +192,10 @@ output from the real handler (capture 38):
 (usage from `argc=1`, then the `info` reply; both return rc=1).
 
 Open items:
-- actual flash I/O (`rd`/`wr` past argument parsing): the low-level
-  functions (`0xeaef7` read / `0xeaeb2` write -> `0xeaba4` get device from
-  the S1 registry pointer at `0xd4b8c` -> `0xea765`/`0xea616`) require the
-  flash device structure built by the S1 boot init (`[0xd4b8c]`,
-  size field `+0x1c`, methods/`+0x20`/`+0x24`, callbacks `0xeabd1`,
-  `0xe9d58`, `0xea10f`, ...). Remaining work: fabricate that device +
-  SPI controller model, and run the unpatched probe.
+- the real device path (unpatched probe + `0xeaba4` device registry at
+  `0xd4b8c` + full `0xea765`/`0x616` logic + SPI controller model) is not
+  emulated: the harness stubs the hardware boundary instead (probe
+  0xeaf8a; read/write 0xeaef7/0xeaeb2 -> virtual flash at 0x300000).
+  Remaining work if a full-fidelity emulation is wanted: fabricate the
+  S1 device structure (`[0xd4b8c]`, capacity `+0x1c`, `+0x20`/`+0x24`,
+  callbacks `0xeabd1`, `0xe9d58`, `0xea10f`) and a SPI controller model.
