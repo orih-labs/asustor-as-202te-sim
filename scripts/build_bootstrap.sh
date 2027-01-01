@@ -41,6 +41,12 @@ if [ ! -e "$SRC/include/linux/compiler-gcc${GCC_MAJOR}.h" ]; then
     cp "$SRC/include/linux/compiler-gcc4.h" \
         "$SRC/include/linux/compiler-gcc${GCC_MAJOR}.h"
 fi
+# arch/x86/boot overrides KBUILD_CFLAGS and does not inherit KCFLAGS;
+# pin -std=gnu11 there too (gcc 15 defaults to C23).
+if ! grep -q -- '-std=gnu11' "$SRC/arch/x86/boot/Makefile"; then
+    sed -i '/KBUILD_CFLAGS[[:space:]]*+=[[:space:]]*$(call cc-option, -m32)/a KBUILD_CFLAGS	+= -std=gnu11' \
+        "$SRC/arch/x86/boot/Makefile"
+fi
 
 echo "== configuring kernel =="
 (
