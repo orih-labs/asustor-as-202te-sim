@@ -25,7 +25,19 @@ PART_OFFSET=1048576          # 1 MiB (2048 sectors)
 ALPINE_VER=3.25.1
 KERNEL_VER=7.3.9-0-lts
 BASE="https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86"
+REPO="https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86"
 QEMU_USER="${QEMU_USER:-$ROOT/sim/tools/qemu/root/usr/bin/qemu-i386}"
+
+# CE_MODULES=1: build for the current Alpine repo kernel (7.3.11-0-lts)
+# instead of the pinned 3.25.1 netboot kernel (7.3.9-0-lts) and embed the
+# CE5315 hardware modules (out/ce-drivers, built by
+# scripts/build_ce_drivers.sh) plus the asustor fan/RTC services.
+# This is the image variant for the real AS-202TE (fan + RTC support);
+# the default build stays identical to before (QEMU validation only).
+CE_MODULES="${CE_MODULES:-0}"
+CE_KERNEL_VER="7.3.11-0-lts"
+CE_KERNEL_APK="linux-lts-7.3.11-r0.apk"
+CE_KERNEL_APK_SHA="0805a5598505920598a3f84bd6da2e31c8b8ceee643d0a41a79b5c2ac9573c8d"
 
 mkdir -p "$OUT" "$ALPINE_DIR" "$WORK"
 
@@ -43,6 +55,14 @@ fetch() {
         exit 1
     fi
 }
+
+if [ "$CE_MODULES" = 1 ]; then
+    [ -d "$ROOT/out/ce-drivers" ] || {
+        echo "CE_MODULES=1 needs out/ce-drivers; run scripts/build_ce_drivers.sh" >&2
+        exit 1
+    }
+    fetch "$CE_KERNEL_APK" "$REPO/$CE_KERNEL_APK" "$CE_KERNEL_APK_SHA"
+fi
 fetch vmlinuz-lts "$BASE/netboot-$ALPINE_VER/vmlinuz-lts" \
     822ae681b4dfb36e586f600013ee490cc0e48b578ff41a18d314d55ef551a024
 fetch initramfs-lts "$BASE/netboot-$ALPINE_VER/initramfs-lts" \
@@ -93,7 +113,14 @@ echo "== building Alpine initramfs with sd_mod + ext4 =="
 # reverse engineering the ADM 3.5.9 rootfs (see docs/ADM-REVERSE-ENGINEERING.md).
 # The base Alpine initramfs already provides e1000, ehci-pci, xhci-pci,
 # usb-storage/uas, i2c-core and hwmon.
-MODS="kernel/drivers/scsi/sd_mod.ko \
+MODS="kernel/drivers/scsi/scsi_mod.ko kernel/drivers/scsi/scsi_common.ko \
+      kernel/drivers/scsi/sd_mod.ko \
+      kernel/drivers/net/ethernet/intel/e1000/e1000.ko \
+      kernel/net/packet/af_packet.ko \
+      kernel/drivers/usb/core/usbcore.ko kernel/drivers/usb/common/usb-common.ko \
+      kernel/drivers/usb/host/ehci-hcd.ko kernel/drivers/usb/host/ehci-pci.ko \
+      kernel/drivers/usb/host/xhci-hcd.ko kernel/drivers/usb/host/xhci-pci.ko \
+      kernel/drivers/usb/storage/usb-storage.ko kernel/drivers/usb/storage/uas.ko \
       kernel/drivers/ata/ahci.ko kernel/drivers/ata/libahci.ko kernel/drivers/ata/libata.ko \
       kernel/drivers/md/raid0.ko kernel/drivers/md/raid1.ko \
       kernel/drivers/md/raid10.ko kernel/drivers/md/raid456.ko \
@@ -104,18 +131,60 @@ MODS="kernel/drivers/scsi/sd_mod.ko \
       kernel/fs/ext4/ext4.ko kernel/fs/jbd2/jbd2.ko \
       kernel/fs/mbcache.ko kernel/lib/crc/crc16.ko \
       kernel/fs/btrfs/btrfs.ko kernel/lib/crypto/libblake2b.ko \
-      kernel/arch/x86/kernel/msr.ko kernel/drivers/hwmon/coretemp.ko \
-      kernel/drivers/hwmon/lm63.ko kernel/drivers/rtc/rtc-ds1307.ko \
-      kernel/drivers/i2c/i2c-dev.ko kernel/drivers/base/regmap/regmap-i2c.ko"
+      kernel/arch/x86/kernel/msr.ko \
+      kernel/drivers/i2c/i2c-core.ko kernel/drivers/i2c/i2c-smbus.ko \
+      kernel/drivers/i2c/i2c-dev.ko kernel/drivers/base/regmap/regmap-i2c.ko \
+      kernel/drivers/hwmon/hwmon.ko kernel/drivers/hwmon/coretemp.ko \
+      kernel/drivers/hwmon/lm63.ko kernel/drivers/rtc/rtc-ds1307.ko"
+if [ "$CE_MODULES" != 1 ]; then
+    # Legacy (7.3.9 netboot) layout: scsi/usb core and hwmon/i2c core come
+    # from the stock initramfs or are built-in; only add what the old tree
+    # actually ships, to stay byte-compatible with the validated baseline.
+    MODS=$(printf '%s\n' $MODS | grep -vE 'scsi_mod|scsi_common|usbcore|usb-common|ehci-|xhci-|usb-storage|uas|i2c-core|i2c-smbus|hwmon\.ko' | tr '\n' ' ')
+fi
 MODPATHS=""
 for m in $MODS; do MODPATHS="$MODPATHS modules/$KERNEL_VER/$m"; done
-# shellcheck disable=SC2086
-"$UNSQ" -f -d "$WORK/modloop" "$ALPINE_DIR/modloop-lts" $MODPATHS >/dev/null
+if [ "$CE_MODULES" = 1 ]; then
+    # Repo-kernel mode: vmlinuz + module tree come from the linux-lts apk
+    # (the pinned netboot modloop matches the older kernel only).
+    KERNEL_VER="$CE_KERNEL_VER"
+    KERNEL_IMAGE="$ALPINE_DIR/ce-kernel/boot/vmlinuz-lts"
+    mkdir -p "$ALPINE_DIR/ce-kernel/boot" "$WORK/apkroot" "$WORK/modloop"
+    python3 - "$ALPINE_DIR/$CE_KERNEL_APK" "$WORK/apkroot" <<'PY'
+import tarfile, sys
+t = tarfile.open(sys.argv[1])
+vm = [x for x in t.getmembers() if x.name.endswith('boot/vmlinuz-lts')][0]
+t.extract(vm, sys.argv[2])
+mods = [x for x in t.getmembers()
+        if x.name.startswith('lib/modules/') and x.name.endswith('.ko.gz')]
+t.extractall(sys.argv[2], members=mods, filter='tar')
+PY
+    mkdir -p "$ALPINE_DIR/ce-kernel"
+    cp "$WORK/apkroot/boot/vmlinuz-lts" "$KERNEL_IMAGE"
+    for m in $MODS; do
+        dst="$WORK/modloop/modules/$KERNEL_VER/$m"
+        mkdir -p "$(dirname "$dst")"
+        gunzip -c "$WORK/apkroot/lib/modules/$KERNEL_VER/${m%.ko}.ko.gz" > "$dst"
+    done
+else
+    KERNEL_IMAGE="$ALPINE_DIR/vmlinuz-lts"
+    # shellcheck disable=SC2086
+    "$UNSQ" -f -d "$WORK/modloop" "$ALPINE_DIR/modloop-lts" $MODPATHS >/dev/null
+fi
 for m in $MODS; do
     dst="$WORK/initramfs/usr/lib/modules/$KERNEL_VER/$m"
     mkdir -p "$(dirname "$dst")"
     cp "$WORK/modloop/modules/$KERNEL_VER/$m" "$dst"
 done
+if [ "$CE_MODULES" = 1 ]; then
+    # CE5315 hardware modules (i2c controller + glue) into the boot tree so
+    # they are present before switch_root as well (fan/RTC safety).
+    for ko in "$ROOT"/out/ce-drivers/*.ko; do
+        dst="$WORK/initramfs/usr/lib/modules/$KERNEL_VER/kernel/drivers/i2c/busses/$(basename "$ko")"
+        mkdir -p "$(dirname "$dst")"
+        cp "$ko" "$dst"
+    done
+fi
 depmod -b "$WORK/initramfs" "$KERNEL_VER"
 (cd "$WORK/initramfs" && find . -print0 | \
     cpio --null -o -H newc --owner=0:0 2>/dev/null | gzip -9 > "$WORK/initramfs-lts-ext4")
@@ -217,6 +286,138 @@ iface eth0 inet dhcp
 IFACES
 echo as202te > "$WORK/rootfs/etc/hostname"
 
+if [ "$CE_MODULES" = 1 ]; then
+    # AS-202TE hardware services: load the CE i2c modules at boot, instantiate
+    # the LM63 fan controller / DS1307 RTC via the standard sysfs new_device
+    # interface (no device tree on x86), and run a conservative fan-control
+    # loop. On a machine without the LM63 (QEMU/bench) everything is a
+    # logged no-op. Fan curve MUST be re-validated on real hardware.
+    mkdir -p "$WORK/rootfs/etc/conf.d" "$WORK/rootfs/usr/sbin"
+    printf 'i2c-pxa\ni2c-pxa-pci\n' >> "$WORK/rootfs/etc/modules"
+    # verbose boot output (helps diagnosing module/service issues on hardware)
+    sed -i 's/^#rc_verbose=.*/rc_verbose=yes/' "$WORK/rootfs/etc/rc.conf"
+    cat > "$WORK/rootfs/usr/sbin/asustor-fan.sh" <<'FANSH'
+#!/bin/sh
+# Conservative fan-control loop for the LM63 at i2c-2 0x4c.
+# PWM steps: <45C 40%, <55C 60%, <65C 80%, >=65C 100%.
+# Fail-safe: fan report of 0 RPM with pwm>0 -> force 100%.
+# On machines without the LM63 hwmon device this loops idle (never exits,
+# so the OpenRC service stays "started" on bench/QEMU systems).
+CONF=${ASUSTOR_FAN_CONF:-/etc/asustor-fan.conf}
+POLL=${FAN_POLL:-5}
+log() { echo "asustor-fan: $*" >&2; }
+find_hwmon() {
+    for h in /sys/class/hwmon/hwmon*; do
+        [ -e "$h/fan1_input" ] && { echo "$h"; return 0; }
+    done
+    return 1
+}
+cpu_temp() {
+    for h in /sys/class/hwmon/hwmon*; do
+        [ -e "$h/temp1_input" ] && { cat "$h/temp1_input"; return 0; }
+    done
+    echo ""
+}
+pwm_for() {
+    t=$1
+    if   [ "$t" -ge 65000 ]; then echo 255
+    elif [ "$t" -ge 55000 ]; then echo 204
+    elif [ "$t" -ge 45000 ]; then echo 153
+    else echo 102
+    fi
+}
+log "starting (poll ${POLL}s)"
+prev=""
+while :; do
+    HWMON=$(find_hwmon)
+    if [ -z "$HWMON" ]; then
+        [ -z "${NOTED:-}" ] && { log "no LM63 hwmon (fan1_input) yet - idle"; NOTED=1; }
+        sleep "$POLL"; continue
+    fi
+    [ -z "${STARTED:-}" ] && { log "controlling $HWMON"; STARTED=1; }
+    t=$(cpu_temp)
+    if [ -n "$t" ]; then
+        p=$(pwm_for "$t")
+        if [ "$p" != "$prev" ]; then
+            echo "$p" > "$HWMON/pwm1" 2>/dev/null && prev=$p
+        fi
+        rpm=$(cat "$HWMON/fan1_input" 2>/dev/null)
+        if [ -n "$p" ] && [ "$p" != "0" ] && [ "$rpm" = "0" ]; then
+            log "FAIL-SAFE: pwm=$p but fan reports 0 rpm -> 100%"
+            echo 255 > "$HWMON/pwm1" 2>/dev/null
+            prev=255
+        fi
+    fi
+    sleep "$POLL"
+done
+FANSH
+    cat > "$WORK/rootfs/usr/sbin/asustor-hwsetup.sh" <<'HWSETUP'
+#!/bin/sh
+# Instantiate the AS-202TE I2C devices once the buses exist:
+#   LM63 fan controller  on i2c-2 0x4c, DS1307 RTC on i2c-3 0x68.
+# Uses the standard new_device sysfs interface (x86 has no device tree).
+log() { echo "asustor-hwsetup: $*" >&2; }
+# Load the CE i2c modules explicitly and verbosely: the generic 'modules'
+# service uses modprobe -q (silent failures) and its ordering relative to
+# hwdrivers is not deterministic; this makes the hardware bring-up reliable.
+for m in i2c-pxa i2c-pxa-pci; do
+    if ! grep -q "^$m " /proc/modules 2>/dev/null; then
+        modprobe "$m" 2>&1 | while read -r l; do log "modprobe $m: $l"; done
+        grep -q "^$m " /proc/modules 2>/dev/null \
+            && log "$m loaded" || log "ERROR: $m failed to load"
+    else
+        log "$m already loaded"
+    fi
+done
+instantiate() { # bus chip addr
+    dev=/sys/bus/i2c/devices/$1/new_device
+    if [ -e "$dev" ]; then
+        echo "$2 $3" > "$dev" 2>/dev/null && log "$2 on $1 at $3 ok" \
+            || log "$2 on $1 at $3 failed"
+    else
+        log "$1 not present"
+    fi
+}
+# wait briefly for the i2c-pxa-pci bus enumeration
+n=0
+while [ $n -lt 10 ]; do
+    [ -d /sys/bus/i2c/devices/i2c-0 ] && break
+    sleep 1; n=$((n+1))
+done
+[ -d /sys/bus/i2c/devices/i2c-0 ] || { log "no i2c buses (no CE hardware?)"; exit 0; }
+instantiate i2c-2 lm63 0x4c
+instantiate i2c-3 ds1307 0x68
+exit 0
+HWSETUP
+    cat > "$WORK/rootfs/etc/init.d/asustor-hwsetup" <<'RCSVC'
+#!/sbin/openrc-run
+description="Instantiate AS-202TE I2C devices (LM63 fan, DS1307 RTC)"
+command="/bin/sh"
+command_args="/usr/sbin/asustor-hwsetup.sh"
+depend() {
+    after hwdrivers modules
+}
+RCSVC
+    cat > "$WORK/rootfs/etc/init.d/asustor-fan" <<'RCSVC'
+#!/sbin/openrc-run
+description="AS-202TE fan control loop (LM63)"
+command="/bin/sh"
+command_args="/usr/sbin/asustor-fan.sh"
+pidfile="/run/asustor-fan.pid"
+command_background="yes"
+depend() {
+    need localmount
+    after asustor-hwsetup
+}
+RCSVC
+    chmod +x "$WORK/rootfs/usr/sbin/asustor-fan.sh" \
+             "$WORK/rootfs/usr/sbin/asustor-hwsetup.sh" \
+             "$WORK/rootfs/etc/init.d/asustor-fan" \
+             "$WORK/rootfs/etc/init.d/asustor-hwsetup"
+    ln -sf /etc/init.d/asustor-hwsetup "$WORK/rootfs/etc/runlevels/boot/asustor-hwsetup"
+    ln -sf /etc/init.d/asustor-fan "$WORK/rootfs/etc/runlevels/default/asustor-fan"
+fi
+
 # SSH server: bench root/root + generated test key in out/alpine-usb/.
 # Host keys are generated by the OpenRC sshd service on first boot.
 mkdir -p "$WORK/rootfs/root/.ssh" "$WORK/rootfs/var/empty"
@@ -244,7 +445,7 @@ SSHD
 mkdir -p "$WORK/rootfs/lib"
 cp -a "$WORK/initramfs/usr/lib/modules" "$WORK/rootfs/lib/modules"
 mkdir -p "$WORK/rootfs/boot"
-cp "$ALPINE_DIR/vmlinuz-lts" "$WORK/rootfs/boot/bzImage"
+cp "$KERNEL_IMAGE" "$WORK/rootfs/boot/bzImage"
 cp "$WORK/initramfs-lts-ext4" "$WORK/rootfs/boot/ramdisk"
 ROOT_UUID="$(cat /proc/sys/kernel/random/uuid)"
 echo "console=ttyS0,115200 root=UUID=$ROOT_UUID rw rootfstype=ext4 modules=sd-mod,usb-storage,ext4" \
@@ -258,6 +459,13 @@ tmpfs /tmp tmpfs defaults 0 0
 FSTAB
 # record UUID for the runner/README
 echo "$ROOT_UUID" > "$OUT/root-uuid.txt"
+if [ "$CE_MODULES" = 1 ]; then
+    echo "$KERNEL_VER" > "$OUT/kernel-version.txt"
+    echo "1" > "$OUT/ce-mode"
+else
+    echo "$KERNEL_VER" > "$OUT/kernel-version.txt"
+    rm -f "$OUT/ce-mode"
+fi
 
 echo "== creating partitioned USB image =="
 IMG="$OUT/alpine-usb.img"

@@ -1,0 +1,12 @@
+i2c modules loaded in guest: OK
+RESULT: PASS (bootstrap -> Alpine 3.25.1 -> OpenRC -> DHCP -> SSH)
+--- SSH output ---
+ALPINE_USB_SSH_OK
+uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)
+Linux as202te 7.3.11-0-lts #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-23 12:38:31 i686 Linux
+3.25.1
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP qlen 1000
+    inet 10.0.2.15/24 scope global eth0
+       valid_lft forever preferred_lft forever
+I2CPXA_MODULES_OK
+logs: /tmp/opencode/as202te-alpine-usb-test/qemu.log /tmp/opencode/as202te-alpine-usb-test/ssh.log

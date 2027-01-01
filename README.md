@@ -109,7 +109,10 @@ as mine, so I decided to try it myself. What do I have to lose?
 - `scripts/test_alpine_l3.sh` — full QEMU L3 test: bootstrap -> kexec ->
   Alpine Linux 3.25.1 x86 kernel/initramfs -> ext4 rootfs -> userspace on
   ttyS0.
-- `scripts/build_alpine_usb.sh` — builds a 256 MB validation USB image
+- `scripts/build_alpine_usb.sh` — builds a 256 MB validation USB image;
+  `CE_MODULES=1` builds the hardware variant (repo kernel `7.3.11-0-lts`,
+  CE i2c modules, LM63/DS1307 bring-up services, fan-control loop) for the
+  real AS-202TE.
   (`out/alpine-usb/alpine-usb.img`) with Alpine 3.25.1 x86 + OpenRC + serial
   getty + DHCP networking + SSH server (bench root/root and test key), plus
   storage/RAID/filesystem and AS-202TE hardware-monitor/RTC modules, usable

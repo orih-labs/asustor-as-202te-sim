@@ -140,6 +140,29 @@
   Alpine 3.25.1 + SSH (`captures/25_...-PASS.log`). Chain closed offline:
   real dump -> verified layout -> real fwupdate custom update over factory
   layout -> post-flash payload boots and kexecs into Alpine.
+- **CE-mode Alpine USB image** (`CE_MODULES=1 scripts/build_alpine_usb.sh`):
+  builds for the current Alpine repo kernel (`7.3.11-0-lts`, from the
+  `linux-lts` apk, sha256-pinned) instead of the older pinned netboot
+  kernel, embeds the out-of-tree CE modules (`out/ce-drivers`,
+  `i2c-pxa`/`i2c-pxa-pci`) in the initramfs and rootfs module trees, and
+  adds the hardware bring-up services:
+  - `asustor-hwsetup` (boot, oneshot): explicitly loads the i2c modules
+    (deterministic, verbose - the generic `modules` service uses
+    `modprobe -q` and its ordering is flaky for out-of-tree modules), then
+    instantiates the LM63 fan controller (i2c-2 0x4c) and the DS1307 RTC
+    (i2c-3 0x68) through the standard sysfs `new_device` interface;
+  - `asustor-fan` (default): conservative fan-control loop over the lm63
+    hwmon device (40/60/80/100% PWM steps by CPU temperature, fail-safe to
+    100% if the fan reports 0 RPM with PWM>0; loops idle on machines
+    without the LM63). The curve must be re-validated on real hardware
+    before unattended use.
+  Boot-critical modules are now dependency-derived for the 7.3.11 kernel
+  (scsi_mod/scsi_common, usbcore/ehci/xhci chain, af_packet, e1000, i2c
+  core/smbus, hwmon); the default (7.3.9) build keeps its previously
+  validated module set byte-compatible. Validated in QEMU:
+  `scripts/test_alpine_usb_qemu.sh` **PASS** in both modes (CE capture
+  `29_alpine-usb-ce-modules-PASS.log`), i2c modules verified loaded in the
+  guest over SSH.
 - **CE i2c driver port implemented and validated** (follow-up on
   `docs/ALPINE-HW-PORT.md`): `i2c-pxa` + `i2c-pxa-pci` (Linux `v7.3.11`
   base + openHC patches) build out-of-tree against the Alpine
