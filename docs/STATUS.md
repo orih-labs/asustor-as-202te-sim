@@ -163,6 +163,13 @@
   `scripts/test_alpine_usb_qemu.sh` **PASS** in both modes (CE capture
   `29_alpine-usb-ce-modules-PASS.log`), i2c modules verified loaded in the
   guest over SSH.
+- **intelce-gpio ported and validated** (same pipeline as the i2c
+  modules): modern gpiolib port of the CE53xx public GPIO controller
+  (PCI `8086:2e67`, 4 banks x 32 GPIOs, CE5300 register model), reduced
+  to LED/button use (no IRQ/PM in v1); originals kept in
+  `drivers-ce/gpio/reference-3.4-fork/`. Builds alongside the i2c
+  modules (`scripts/build_ce_drivers.sh`) and loads/unloads on the real
+  Alpine kernel in QEMU (`captures/32`).
 - **CE i2c driver port implemented and validated** (follow-up on
   `docs/ALPINE-HW-PORT.md`): `i2c-pxa` + `i2c-pxa-pci` (Linux `v7.3.11`
   base + openHC patches) build out-of-tree against the Alpine

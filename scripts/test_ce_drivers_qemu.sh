@@ -57,7 +57,7 @@ PY
     cp bin/busybox* "$BUSYBOX"
 fi
 cp "$BUSYBOX" initrd/bin/
-cp "$OUT/i2c-pxa.ko" "$OUT/i2c-pxa-pci.ko" initrd/m/
+cp "$OUT/i2c-pxa.ko" "$OUT/i2c-pxa-pci.ko" "$OUT/intelce_gpio.ko" initrd/m/
 cp i2c-core.ko.gz i2c-smbus.ko.gz initrd/m2/
 
 cat > initrd/init <<'INIT'
@@ -70,8 +70,10 @@ echo "___I2C-TEST-BEGIN___"
 /bin/busybox insmod /m2/i2c-smbus.ko.gz && echo "___SMBUS-LOADED___" || echo "___SMBUS-FAIL___"
 /bin/busybox insmod /m/i2c-pxa.ko && echo "___I2CPXA-LOADED___" || echo "___I2CPXA-FAIL___"
 /bin/busybox insmod /m/i2c-pxa-pci.ko && echo "___I2CPPCI-LOADED___" || echo "___I2CPPCI-FAIL___"
+/bin/busybox insmod /m/intelce_gpio.ko && echo "___GPIO-LOADED___" || echo "___GPIO-FAIL___"
 echo "== loaded modules =="
 /bin/busybox cut -d' ' -f1 /proc/modules
+/bin/busybox rmmod intelce_gpio && echo "___GPIO-RMMOD-OK___" || echo "___RMMOD0-FAIL___"
 /bin/busybox rmmod i2c-pxa-pci && echo "___I2CPPCI-RMMOD-OK___" || echo "___RMMOD1-FAIL___"
 /bin/busybox rmmod i2c-pxa && echo "___I2CPXA-RMMOD-OK___" || echo "___RMMOD2-FAIL___"
 /bin/busybox rmmod i2c-smbus && /bin/busybox rmmod i2c-core && echo "___CORE-RMMOD-OK___" || echo "___RMMOD3-FAIL___"

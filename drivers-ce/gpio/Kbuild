@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0
+# SPDX-FileCopyrightText: Intel Corporation / ASUSTOR Computer Inc.
+# Out-of-tree Kbuild for the CE5315 GPIO driver (see docs/ALPINE-HW-PORT.md).
+obj-m += intelce_gpio.o
+intelce_gpio-y := intelce-gpio.o

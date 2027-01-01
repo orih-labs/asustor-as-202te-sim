@@ -88,8 +88,11 @@ fi
 echo "== building modules =="
 BUILD="$WORK/build"
 rm -rf "$BUILD"; mkdir -p "$BUILD"
+# gpio: flat build with its own Kbuild; i2c: single-dir build
+cp "$ROOT"/drivers-ce/gpio/intelce-gpio.c "$ROOT"/drivers-ce/gpio/Kbuild \
+    "$BUILD"/
+make -C "$KDIR" M="$BUILD" modules
 cp "$SRC"/*.c "$SRC"/*.h "$SRC"/Kbuild "$BUILD"/ 2>/dev/null || true
-# Kbuild sources live flat; drop the reference dir.
 make -C "$KDIR" M="$BUILD" modules
 cp "$BUILD"/*.ko "$OUT"/
 

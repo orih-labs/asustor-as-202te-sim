@@ -28,6 +28,28 @@ entries — i.e. the runtime image is materialized by stage-1, so the
 low-level `spi_flash` transfer functions are not recoverable as flat
 bytes from the stored image alone.
 
+## Runtime segment layout (inferred from call-target arithmetic)
+
+Resolving every `call rel32` in both handlers as a *file* offset shows a
+consistent split:
+
+- `parseNum` and the usage printer resolve **inside each copy's own file
+  area** (copy A: `0x5fa8f`, `0x53ea5`; copy B: `0xd0cc5`, `0xc5354`);
+- the libc-style helpers (`strcmp`/`puts`) and the low-level SPI flash
+  transfer functions resolve to **negative file offsets** — i.e. to VMAs
+  *outside* the stored region, at `~0xE7xxx..0xEB1xx` for copy A (shell
+  linked at `0x7d0000`, helpers ~0x68000 above its end) and correspondingly
+  below copy B's base.
+
+Conclusion: stage-1 loads **more than one segment into RAM** — the shell
+(copy A at `0x7d0000`) plus a service/library segment (very likely the
+`bl_params` MFH entry, which contains RedBoot `version 1.0023` content
+mixed with the second shell copy). The complete runtime image is therefore
+**not** statically present in any single flash region; it is assembled at
+load time. Definitive layout requires a runtime dump on hardware
+(`ord`/`dump -s` at the `shell>` prompt - read-only) — which is also the
+prerequisite for emulating the real shell binary in QEMU.
+
 ## `spi_flash` command interface (confirmed from code, both copies)
 
 Handler parses exactly 5 arguments:
