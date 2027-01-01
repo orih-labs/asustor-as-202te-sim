@@ -11,11 +11,25 @@ WORK="${BUZZ_WORK:-/tmp/opencode/alpine-build}"
 SIM="$ROOT/sim"
 OUT="$ROOT/out/buzzctrl"
 
+MINI="$ROOT/out/alpine/alpine-minirootfs-3.25.1-x86.tar.gz"
+MINI_URL="https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/alpine-minirootfs-3.25.1-x86.tar.gz"
+MINI_SHA="791a9ba30055c227a16aa05a0a21fc8c5c25c148861b0ce238c6082ca892d17e"
+
+[ -x "$SIM/tools/qemu/root/usr/bin/qemu-i386" ] && [ -x "$SIM/tools/proot/root/usr/bin/proot" ] || {
+    echo "missing sim/tools qemu-i386/proot; run scripts/install_tooling.sh" >&2
+    exit 1
+}
+
 # Ensure the Alpine i386 build root exists with gcc + musl-dev.
 if [ ! -x "$WORK/usr/bin/gcc" ]; then
     echo "== creating Alpine build root in $WORK =="
-    mkdir -p "$WORK"
-    tar -xzf "$ROOT/out/alpine/alpine-minirootfs-3.25.1-x86.tar.gz" -C "$WORK"
+    mkdir -p "$WORK" "$(dirname "$MINI")"
+    if [ ! -e "$MINI" ]; then
+        echo "== fetching Alpine minirootfs =="
+        curl -fsSL -o "$MINI" "$MINI_URL"
+    fi
+    echo "$MINI_SHA  $MINI" | sha256sum -c -
+    tar -xzf "$MINI" -C "$WORK"
     cp /etc/resolv.conf "$WORK/etc/resolv.conf"
     printf 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main\n' > "$WORK/etc/apk/repositories"
     QEMU_PATH="$SIM/tools/qemu/root/usr/bin/qemu-i386"
