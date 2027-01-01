@@ -416,6 +416,12 @@ RCSVC
              "$WORK/rootfs/etc/init.d/asustor-hwsetup"
     ln -sf /etc/init.d/asustor-hwsetup "$WORK/rootfs/etc/runlevels/boot/asustor-hwsetup"
     ln -sf /etc/init.d/asustor-fan "$WORK/rootfs/etc/runlevels/default/asustor-fan"
+    # buzzer tool (build with scripts/build_buzzctrl.sh; optional)
+    if [ -f "$ROOT/out/buzzctrl/buzzctrl" ]; then
+        install -m 0755 "$ROOT/out/buzzctrl/buzzctrl" "$WORK/rootfs/usr/sbin/buzzctrl"
+    else
+        echo "note: out/buzzctrl/buzzctrl missing - run scripts/build_buzzctrl.sh to include buzzctrl" >&2
+    fi
 fi
 
 # SSH server: bench root/root + generated test key in out/alpine-usb/.

@@ -152,9 +152,10 @@ the board unattended.
   - buttons GPIO 11/13/14 become `gpio-keys`-style inputs (or polled);
   - LEDs become plain GPIOs; reproduce the `/proc/asled` interface with a
     small daemon so ADM-web-UI-style state names keep working if wanted.
-- The exact LED-number -> (GpioGroup, Gpio) map is inside `asleddrv.ko` and
-  should be extracted by RE of that module (next step) — it is the only
-  ASUSTOR-authored piece without published source.
+- The LED-number -> (GpioGroup, Gpio) map was extracted by RE of
+  `asleddrv.ko` (docs/ASLED-MAP.md): 8 LEDs, all active-low (Flag=1),
+  LED0..7 = GPIO 27, 28, 25, 26, 29, 30, 31, 32. `tools/asled/asled-led.sh`
+  drives them through the ported gpiochip.
 
 ### 3.4 Buttons — GPIO 11/13/14
 

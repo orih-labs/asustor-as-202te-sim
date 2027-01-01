@@ -1,0 +1,5 @@
+gcc-rc=0
+Buuzer utility (AS-202TE revival; PC-speaker mechanism).
+Usage: buzzctrl <event>
+Events: poweron poweroff shutdown reboot restart warning error disable recovery findme
+RESULT: PASS (buzzctrl static i386 built: 158352 bytes)
