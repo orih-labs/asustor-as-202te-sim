@@ -172,6 +172,7 @@ def generate_synthetic_baseline(dest):
     ]
     mfh = mfhtool.build_raw(entries)
     data[MFH_OFF:MFH_OFF + len(mfh)] = mfh
+    verify_mfh_all(bytes(data), "synthetic baseline")
     script = (f"spi_flash rd 0x{koff:08x} 0x00200000 0x{len(bz):08x}\x00"
               f"spi_flash rd 0x{roff:08x} 0x02000000 0x{len(ramdisk):08x}\x00"
               "bootflash\x00").encode()
@@ -193,10 +194,22 @@ def ensure_qemu():
         sys.exit(1)
 
 
+def verify_mfh_all(data, label="MFH"):
+    """Verify all four 0x200-byte MFH copies (present + SHA-256 over 0x1e0)."""
+    res = mfhtool.verify_all(data, MFH_OFF)
+    for key, info in res.items():
+        if not info.get("present") or not info.get("signature_ok"):
+            die(f"{label}: {key} absent or SHA-256 mismatch")
+    return res
+
+
 def read_mfh_entries(data, base_off=0):
-    ents = mfhtool.parse_entries(data[base_off + MFH_OFF:base_off + MFH_OFF + 0x200], 0)
+    blk = data[base_off + MFH_OFF:base_off + MFH_OFF + 0x200]
+    ents = mfhtool.parse_entries(blk, 0)
     if not ents.get("present"):
         die("MFH copy0 not present in flash state")
+    if not ents.get("signature_ok"):
+        die("MFH copy0 SHA-256 mismatch in flash state")
     return {e["type"]: (e["offset"], e["size"]) for e in ents["entries"]}
 
 
@@ -229,7 +242,8 @@ def phase_update(state, img):
     state_data = rd(state)
     if md5_region(state_data, 0, 0x80000) != protected_md5:
         die("update touched the protected boot region 0x0..0x80000!")
-    ents = read_mfh_entries(rd(state))
+    verify_mfh_all(state_data, "MFH after update")
+    ents = read_mfh_entries(state_data)
     bz = rd(os.path.join(BOOT, "bzImage"))
     initr = rd(os.path.join(BOOT, "initramfs.cpio.gz"))
     koff, ksize = ents.get(0x07, (0, 0))
@@ -246,6 +260,7 @@ def phase_update(state, img):
         die(f"bootprop not updated as expected: "
             f"{tuple(hex(x) for x in bp)}")
     print(f"  protected boot region 0x0..0x80000 unchanged ({protected_md5})")
+    print("  MFH 4 copies: SHA-256 signatures OK")
     print(f"  MFH kernel/ramdisk + bootprop updated for the bootstrap "
           f"({len(bz)}/{len(initr)} bytes, cksums ok)")
     print("  update: PASS")
@@ -422,6 +437,7 @@ def phase_rollback(state, backup, synthetic=False):
     state_data = rd(state)
     if md5_region(state_data, 0, 0x80000) != protected_md5:
         die("rollback touched the protected boot region 0x0..0x80000!")
+    verify_mfh_all(state_data, "MFH after rollback")
     if md5_region(state_data, 0, FLASH_SIZE) != baseline_md5:
         die("flash state != baseline after rollback")
     kind = "synthetic baseline" if synthetic else "factory"

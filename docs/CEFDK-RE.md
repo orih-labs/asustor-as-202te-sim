@@ -28,6 +28,27 @@ entries — i.e. the runtime image is materialized by stage-1, so the
 low-level `spi_flash` transfer functions are not recoverable as flat
 bytes from the stored image alone.
 
+## MFH at `0x80000` (validated by CEFDK and cross-checked with openHC)
+
+The CEFDK boot path consumes the Master Flash Header at flash `0x80000`:
+**4 copies of 0x200 bytes** (at `+0x000/+0x200/+0x400/+0x600`), each with a
+header (`present=1`, next-copy flash pointer, entry count, boot-list count),
+32-byte entries, and a **SHA-256 at +0x1e0 over bytes `[0..0x1e0)`**.
+Entry layout: `type@+0x00`, `id@+0x04`, `flags@+0x08` (active =
+`0x80000000`), `flash_offset@+0x0c`, `size@+0x10`, 12-byte label at
+`+0x14`. Types relevant to boot: `0x07` kernel, `0x0b` ramdisk, `0x15`
+script (`0x15` is the autoscript entry, not a "kernel real type").
+
+openHC (same CE5300 SoC) independently confirmed the layout against live
+Control4 tables and reproduced CEFDK `mfh add script` byte-for-byte; their
+"last item type=0" observation is an artifact of framing entries 8 bytes
+late (see `docs/L2.md`, "Cross-check against openHC live CE5300 tables").
+Because CEFDK checks the SHA-256 before the serial console appears, editing
+any MFH copy without re-signing it can hang the board before the shell or
+recovery prompt. Our tooling (`sim/tools/mfhtool.py`) parses, builds,
+re-signs, appends/removes script entries, and verifies all four copies;
+`board_sim.py` checks all copies after update and rollback.
+
 ## Runtime segment layout (inferred from call-target arithmetic)
 
 Resolving every `call rel32` in both handlers as a *file* offset shows a

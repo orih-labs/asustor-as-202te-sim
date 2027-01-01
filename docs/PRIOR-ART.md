@@ -56,6 +56,16 @@ https://telaak.dev/openHC/ (repo: https://github.com/The1TrueJoe/openHC)
 - **Same SoC**, but a Control4 board (no SATA/AS-202TE). Proves a modern
   kernel runs on Evansport; drivers/patches are adaptable, but ASUSTOR board
   support is still needed (DT/ACPI, SATA, RTL8211E PHY, AU6004T LEDs/fan).
+- **Adopted/validated (2027-01-01):** openHC's live CE5300 MFH tables and
+  `mfh add script` reproduction cross-check our `mfhtool.py` layout
+  (4×0x200 copies at `0x80000`, type@+0x00, flags@+0x08, SHA-256 at +0x1e0;
+  script type `0x15`, kernel `0x07`). Their "last item type=0 terminator" is
+  an 8-byte framing shift, not a real field; their byte-level append result
+  is identical to our `append_script()`.  Their warning about re-signing
+  after edits (CEFDK checks the hash before serial init) is now enforced in
+  `mfhtool.py` selftests and `board_sim.py` after update/rollback.  Their
+  `pwm-ce5300.c` (PWM `8086:089f`) and EHCI CE5300 quirk remain candidate
+  ports; also `flasher/` Rust modules show a no-serial MFH editing design.
 
 ## 3. AS-6xx / AS31xx family (UEFI/GRUB, x86_64) — different approach
 

@@ -44,6 +44,10 @@ jobs:
           set -e
           python3 -m py_compile sim/tools/*.py scripts/*.py sim/*.py sim/cefdksim/*.py
 
+      - name: MFH tool selftest (layout, 4 copies, SHA-256, script append/remove)
+        run: |
+          python3 sim/tools/mfhtool.py selftest
+
       - name: shellcheck (informational, non-gating)
         continue-on-error: true
         run: |

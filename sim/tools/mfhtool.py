@@ -28,6 +28,20 @@ against the real fwupdate update flow under the L2 sandbox:
   (sign_mfh_block_CE5300 / verify_mfh_signature_CE5300).  NO RSA: the signature
   is a plain hash, so a modified copy can be re-signed by us.
 
+  Cross-check against openHC (The1TrueJoe/openHC, same Intel CE5300 SoC,
+  2027-01-01): their live CE5300 tables (EA1 clean, EA3 stock/script-on) and
+  their CEFDK `mfh add script` byte-for-byte reproduction are all consistent
+  with this layout.  Their mfh.rs frames each item shifted 8 bytes later
+  (items at 0x20, fields flags/off/size/0/0/0/type/0, calling type 0x15 the
+  previous item's "kernel type" and item type 0 the terminator).  Because the
+  real entry starts 8 bytes before that frame, their "type" field lands on the
+  NEXT entry's real type byte; appending an item with type 0x15 produces the
+  exact same bytes as our format.  Verified: their EA1 append-script test hash
+  b817c784... is reproduced byte-for-byte by append_script() below.  Keep our
+  layout: type is entry+0x00 (0x15 = script, 0x07 = kernel), flags at +0x08.
+  CEFDK validates the SHA-256 before serial init, so an edited copy that is
+  not re-signed can hang the board before any shell/recovery prompt.
+
   Note: 0xDEADD00D is the *empty slot sentinel* used by libmfh's in-memory
   parsed entry list (convert_from_mfh/init_flash_items_list), not the raw
   header magic.  Raw first dword is 1 per copy.
@@ -57,6 +71,9 @@ RAW_SIZE = COPY_SIZE * COPIES
 MFH_FLASH_BASE = 0x80000
 ACTIVE_FLAG = 0x80000000
 EMPTY_TYPE = 0xFFFFFFFF
+TYPE_SCRIPT = 0x15
+TYPE_KERNEL = 0x07
+TYPE_RAMDISK = 0x0B
 
 TYPE_NAMES = {
     0x00: "cefdk_s1",
@@ -217,6 +234,54 @@ def resign(data: bytes, index, base: int = 0) -> bytes:
     return bytes(out)
 
 
+def append_script(data: bytes, content_off: int, content_len: int,
+                  copy_index: int = 0, base: int = 0) -> bytes:
+    """Append a script (type 0x15) entry to one MFH copy and re-sign it.
+
+    `data` is a raw 0x800 MFH blob or a full flash image with the MFH at
+    `base`; `copy_index` selects one of the four 0x200 copies.  The new entry
+    is placed after the existing entries (before the SHA-256 at 0x1e0), the
+    count is incremented and the copy is re-signed.  Same byte effect as the
+    real CEFDK `mfh add script`.
+    """
+    out = bytearray(data)
+    off = base + copy_index * COPY_SIZE
+    h0, _h1, _nxt, count, boot_count = struct.unpack_from("<5I", out, off)
+    if h0 != 1:
+        raise ValueError(f"MFH copy {copy_index} not present")
+    pos = off + HDR_SIZE + boot_count * 4 + count * ENTRY_SIZE
+    if pos + ENTRY_SIZE > off + SIG_OFF:
+        raise ValueError("MFH copy has no room for another entry")
+    if count >= 50 or boot_count > 50:
+        raise ValueError("implausible MFH counts")
+    struct.pack_into(ENTRY_FMT, out, pos, TYPE_SCRIPT, 0, ACTIVE_FLAG,
+                     content_off, content_len, b"\0" * 12)
+    struct.pack_into("<I", out, off + 0x0C, count + 1)
+    out[off + SIG_OFF:off + SIG_OFF + SIG_LEN] = \
+        sha256(bytes(out[off:off + SIG_OFF]))
+    return bytes(out)
+
+
+def remove_last_script(data: bytes, copy_index: int = 0,
+                       base: int = 0) -> bytes:
+    """Remove a trailing script entry (inverse of append_script)."""
+    out = bytearray(data)
+    off = base + copy_index * COPY_SIZE
+    h0, _h1, _nxt, count, boot_count = struct.unpack_from("<5I", out, off)
+    if h0 != 1 or count == 0:
+        raise ValueError(f"MFH copy {copy_index} has no entries")
+    pos = off + HDR_SIZE + boot_count * 4 + (count - 1) * ENTRY_SIZE
+    ty, _ident, _flags, _off, _size, _label = struct.unpack_from(ENTRY_FMT,
+                                                                 out, pos)
+    if ty != TYPE_SCRIPT:
+        raise ValueError("last MFH entry is not a script entry")
+    out[pos:pos + ENTRY_SIZE] = b"\0" * ENTRY_SIZE
+    struct.pack_into("<I", out, off + 0x0C, count - 1)
+    out[off + SIG_OFF:off + SIG_OFF + SIG_LEN] = \
+        sha256(bytes(out[off:off + SIG_OFF]))
+    return bytes(out)
+
+
 def format_summary(res) -> str:
     lines = []
     for key, info in res.items():
@@ -258,6 +323,18 @@ def selftest() -> bool:
     fixed = resign(bytes(bad), 1)
     ok_fix = verify_all(fixed)["copy1@+0x200"]["signature_ok"]
     ok = ok and (not ok_bad) and ok_fix
+    # append/remove a script entry (CEFDK `mfh add script` semantics):
+    # entry starts at type 0x15, re-signs the copy, and remove restores it.
+    added = append_script(raw, 0x90000, 0x100)
+    a0 = verify_all(added)["copy0@+0x000"]
+    ok_add = (a0.get("signature_ok") and a0.get("count") == len(ents) + 1
+              and a0["entries"][-1]["type"] == TYPE_SCRIPT
+              and a0["entries"][-1]["offset"] == 0x90000
+              and a0["entries"][-1]["size"] == 0x100)
+    ok_rm = remove_last_script(added) == raw
+    ok = ok and ok_add and ok_rm
+    # all four copies are present and signed after build_raw()
+    ok = ok and all(r.get("signature_ok") for r in res.values())
     print("selftest:", "PASS" if ok else "FAIL")
     return bool(ok)
 

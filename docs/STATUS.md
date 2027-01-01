@@ -17,8 +17,12 @@
 - Simulator L1/L2 in `sim/`:
   - `tools/fwimg.py` — `.img` parse/verify/build/sidecar (build accepted by
     real `fwupdate`).
-  - `tools/mfhtool.py` — raw MFH parse/build/verify/re-sign/selftest
-    (4 copies at 0x80000, 0x14 header, 32-byte entries, SHA-256 at +0x1e0).
+  - `tools/mfhtool.py` — raw MFH parse/build/verify/re-sign/append-script/
+    remove-script/selftest (4 copies at 0x80000, 0x14 header, 32-byte
+    entries, SHA-256 at +0x1e0). Layout cross-checked 2027-01-01 against
+    openHC live CE5300 tables and CEFDK `mfh add script` output (their
+    append test hash reproduced byte-for-byte); `board_sim.py` now verifies
+    all four SHA-256 copies after update and rollback.
   - `tools/sandbox.sh` — proot + qemu-i386 isolation with private tmpfs
     `/dev/shm`.
   - `tools/l2test.py` — `check_fw_valid` exit-code matrix: ALL PASS (9 cases).
