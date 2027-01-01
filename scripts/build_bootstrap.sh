@@ -62,9 +62,11 @@ echo "== building bzImage with gcc $(gcc -dumpversion) =="
 # gcc 14 notes:
 # -mno-movbe: avoid MOVBE (Atom CE5315/CE5300 is pre-MOVBE and old gcc 4.6
 #   did not emit it for -march=atom; QEMU default qemu32 also lacks it).
-# -fcommon / relaxed diagnostics: 2012-era code on gcc 14.
+# -std=gnu11: gcc 15 defaults to C23 where bool/false are keywords
+#   (2012-era kernel headers declare them).
+# -fcommon / relaxed diagnostics: 2012-era code on gcc 14+.
 make -C "$SRC" ARCH=x86 -j"$JOBS" bzImage \
-    KCFLAGS="-mno-movbe -fno-pic -fno-pie -fcommon -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=int-conversion" \
+    KCFLAGS="-std=gnu11 -mno-movbe -fno-pic -fno-pie -fcommon -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=int-conversion" \
     >/dev/null
 
 echo "== building external initramfs =="
