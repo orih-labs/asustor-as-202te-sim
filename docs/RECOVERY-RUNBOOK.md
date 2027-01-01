@@ -75,6 +75,10 @@ Procedure (full-image restore — recommended when using TFTP):
      transfer; use a terminal that can send files over the (already
      confirmed) adapter RXD/TXD path, or add YMODEM support to
      `inverted-uart.ps1` first.
+   - **Serial S-records fallback** — the shell also has RedBoot-style
+     `dump [-s]` (S-records) and `ord`/`mcopy` commands (see
+     `docs/CEFDK-RE.md`); usable to *read back* content over serial when
+     the network path is broken.
 3. **Verify the RAM copy** before writing anything:
    ```text
    md5 0x02000000 0x01000000
@@ -91,6 +95,11 @@ Procedure (full-image restore — recommended when using TFTP):
    spi_flash rd 0x00000000 0x02000000 0x01000000
    md5 0x02000000 0x01000000
    ```
+   The read-back + `md5` step is mandatory: the reverse engineering of the
+   shell (`docs/CEFDK-RE.md`) confirmed the argument syntax, but the
+   low-level write internals (erase granularity / self-verification) are
+   not statically visible in the stored image — do not trust the write
+   without the independent read-back hash.
 6. Power-cycle. The NAS boots the factory kernel/initramfs.
 
 Region-level fallback (if the full-image write is interrupted): rewrite only

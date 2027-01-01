@@ -1,0 +1,104 @@
+# CEFDK targeted reverse engineering (2027-01-01)
+
+Static RE of the CEFDK shell binary inside the verified factory dump
+(`local-runs/mtd0.bin`, region `0x0..0x80000`), focused on the `spi_flash`
+command — the command a flash restore would use. Tools: `objdump -D -b
+binary -m i386` over extracted slices; all offsets below are dump offsets.
+
+## Image structure
+
+The first 512 KiB of flash contains **two near-identical, separately
+linked copies** of the CEFDK shell:
+
+| Copy | Flash range | Notes |
+|---|---|---|
+| copy A (`cefdk_s2` MFH territory) | `0x10000..0x7f000` | strings/usage at `0x60000..0x78000`; command table at `0x6a150`; `spi_flash` handler at `0x53eef` |
+| copy B (`bl_params` region) | `0xb15f0..0x1315f0` | same code; `spi_flash` handler at `0xc539e`; also contains RedBoot (`version 1.0023`) and the boot banners (`Hit a key to start the shell...` at `0xd8be3`) |
+
+Handler prologues are byte-identical except 8 pointer-immediate bytes
+(each copy has its own link base). Copy A references strings as
+`0x7c0000 + dump_offset`; copy B references its own strings with a
+different base (e.g. its `spi_flash` string at `0xdc195` is pushed as
+`0x82aba5`, base `0x74ea10`).
+
+**The stored copies are not a flat image of RAM**: relative calls from the
+handlers land in `0xf4`-filled zones in *both* copies. Stage-1 prints
+`VERIFY_S2: PASS/FAIL` and loads `STAGE2_CODE`/`STAGE2_AUTH` via MFH
+entries — i.e. the runtime image is materialized by stage-1, so the
+low-level `spi_flash` transfer functions are not recoverable as flat
+bytes from the stored image alone.
+
+## `spi_flash` command interface (confirmed from code, both copies)
+
+Handler parses exactly 5 arguments:
+
+```
+spi_flash rd <addr> <buffer> <size>
+spi_flash wr <addr> <buffer> <size>
+spi_flash info                -> "Coming soon! Please be patient. :-)"  (stub)
+```
+
+- `addr`: parsed with a `parseNum` helper, error string
+  `parseNum(argv[2], &addr, "SPI NOR addr in bytes") failed`
+- `buffer`: `parseNum(argv[3], &buffer, "memory buffer pointer") failed`
+- `size`: `parseNum(argv[4], &size, "size to read in bytes"|"size to
+  write in bytes") failed`
+- unknown subcommand -> usage printer (prints the `spi_flash <rd|wr>`
+  usage block, dump `0x6b26f`).
+
+This confirms the runbook's argument order
+(`spi_flash <rd|wr> <flash addr> <RAM buffer> <size>`, usage at `0x6b26f`).
+
+## Command table (copy A, at `0x6a150`)
+
+Entries are `{name_ptr, help_ptr, handler_ptr, 0}` (16 bytes). Confirmed
+handlers include `bootflash` (`0x8114d0`), `bootkernel` (`0x811a17`),
+`md5` (`0x8121e2`), `sha` (`0x81233d`), `emmc` (`0x8125a6`), `spi_flash`
+(`0x813eef`), `expflash`, i2c, pci tools.
+
+## Additional read-only commands present (relevant to the rehearsal)
+
+Both copies contain a RedBoot-style toolset beyond the CEFDK commands:
+
+- `ord` / `ord2` / `ord4` — "Read or write to memory" (byte/word/dword):
+  `ord[2|4].Read or write to memory.` (dump `0x76159`, `0xe6fd3`)
+- `dump` — "Display (hex dump) a range of memory" and
+  `dump data using Motorola S-records` (`0xaae7d`, `0xaaef0`) — can emit
+  flash/RAM contents as S-records over serial (slow but independent of
+  the network).
+- `mcopy` (copy memory), `lspci`/`pci2|4`, `settings`.
+
+## Hardware protocol context (from the GPL kernel driver)
+
+The SPI controller is PCI `8086:08A0` (BAR0 = CSR registers, BAR1 = XIP
+window; on the AS-202TE the ADM boot log shows BAR0 `0xdffe0100`,
+BAR1 `0xd8000000`). Register map from `drivers-ce/spi/ce5xx_spi_flash.h`:
+`MODE_CONTL_REG=0x0`, `ADDR_SPLIT_REG=0x4`, `CURRENT_ADDR_REG=0x8`,
+`DATA_COMMAND_REG=0xc`, `HIGH_EFFICY_CMD_DATA=0x20`, `TRS_PAR=0x24`,
+`OPCODE=0x28`; legacy-mode transfers carry at most 3 data bytes per
+`DATA_COMMAND` write. The ADM kernel uses this same controller for the
+`fwupdate` flash writes — a path already byte-verified in the L2
+simulator (`captures/23/24`).
+
+## What this RE does and does not establish
+
+Established:
+- exact `spi_flash` argument syntax and error paths (matches the runbook);
+- the shell/aux command inventory, including extra read-only tools
+  (`ord`, `dump -s`, `mcopy`) usable during the rehearsal;
+- the two-copy sparse image structure and that stage-1 materializes the
+  runtime image (`VERIFY_S2`).
+
+Not established (requires the runtime image, i.e. hardware):
+- the low-level `spi_flash wr` internals: erase granularity, whether the
+  command self-verifies after write, and interruption behavior mid-write.
+  These remain covered by the runbook's read-back-with-`md5` procedure
+  (`spi_flash rd` + `md5` after every write), which does not depend on
+  self-verification.
+
+## Follow-up (optional, after the rehearsal, read-only)
+
+At the CEFDK `shell>` prompt, `ord`/`dump -s` can read the materialized
+runtime image out of RAM (find the load address via `mfh list` +
+`s1` behavior), which would allow completing the low-level RE offline.
+This touches nothing on flash.
