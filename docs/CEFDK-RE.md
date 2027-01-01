@@ -155,11 +155,19 @@ and calls the REAL shell command handler:
 - The CEFDK libc console stream is lazily opened via `0xdb46c`
   (`open("/dev/tty")`, fd in `0xcb3c4`) — invoked by the harness.
 
-Result: the real handler (`0x813eef`) executes the `spi_flash` command
-with `argv = {"spi_flash", "info"}`: it compares `argv[0]`, runs the
-probe, compares `argv[1]` against `"info"`, runs the printf helper path
-and returns **rc=1** without any fault (capture 38,
-`sim/cefdk-harness/run_harness.sh` -> `RESULT: PASS`).
+Result (capture 38, `sim/cefdk-harness/run_harness.sh` -> `RESULT: PASS`):
+the harness invokes the real handler (`0x813eef`) four times:
+
+| argv | rc | serial output (from the real CEFDK code) |
+|---|---|---|
+| `spi_flash` (argc=1) | 1 | `Usage:` + the two usage lines |
+| `spi_flash info` | 1 | `Coming soon! Please be patient. :-)` |
+| `spi_flash rd zzz 0x200000 0x10` | 3 | `Invalid SPI NOR addr in bytes: 'zzz'` + `parseNum(argv[2], &addr, "SPI NOR addr in bytes") failed` |
+| `spi_flash wr 0x0 0x200000 zzz` | 3 | `Invalid size to write in bytes: 'zzz'` + `parseNum(argv[4], &size, "size to write in bytes") failed` |
+
+The error paths exercise the real `rd`/`wr` branches (compare argv[1]
+against "rd"/"wr", argc==5, parseNum with its printf format) - all
+through the real libc printf with the write hook redirected to COM1.
 
 Console capture (SOLVED): the CEFDK libc stream ops table lives at
 `0xcb3b0` and its write hook at `+0xc` (`0xdb374`, a \n-translation
@@ -175,7 +183,10 @@ output from the real handler (capture 38):
 (usage from `argc=1`, then the `info` reply; both return rc=1).
 
 Open items:
-- hardware probe/registry: could call the S1 init or fabricate the
-  device structure to run unpatched probes and the rd/wr paths (the
-  probe 0xeaf8a is currently stubbed with a synthetic flash ID, and the
-  rd/wr low-level flash access would need the SPI controller model).
+- actual flash I/O (`rd`/`wr` past argument parsing): the low-level
+  functions (`0xeaef7` read / `0xeaeb2` write -> `0xeaba4` get device from
+  the S1 registry pointer at `0xd4b8c` -> `0xea765`/`0xea616`) require the
+  flash device structure built by the S1 boot init (`[0xd4b8c]`,
+  size field `+0x1c`, methods/`+0x20`/`+0x24`, callbacks `0xeabd1`,
+  `0xe9d58`, `0xea10f`, ...). Remaining work: fabricate that device +
+  SPI controller model, and run the unpatched probe.

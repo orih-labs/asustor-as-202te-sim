@@ -62,11 +62,16 @@ grep -q "CALLING spi_flash info" "$WORK/debugcon.log" || { echo "FAIL: handler n
 grep -q "Coming soon! Please be patient" "$WORK/serial.log" || { echo "FAIL: info output missing on serial"; ok=0; }
 grep -q "Usage:" "$WORK/serial.log" || { echo "FAIL: usage output missing on serial"; ok=0; }
 grep -q "spi_flash <rd|wr> <addr> <buffer> <size>" "$WORK/serial.log" || { echo "FAIL: usage line missing on serial"; ok=0; }
+[ "$(grep -c 'RETURNED rc=00000003' "$WORK/debugcon.log")" = 2 ] || { echo "FAIL: rd/wr error paths did not return 3"; ok=0; }
+grep -q "Invalid SPI NOR addr in bytes: 'zzz'" "$WORK/serial.log" || { echo "FAIL: rd error output missing"; ok=0; }
+grep -q 'parseNum(argv\[2\], &addr, "SPI NOR addr in bytes") failed' "$WORK/serial.log" || { echo "FAIL: rd parseNum msg missing"; ok=0; }
+grep -q "Invalid size to write in bytes: 'zzz'" "$WORK/serial.log" || { echo "FAIL: wr error output missing"; ok=0; }
+grep -q 'parseNum(argv\[4\], &size, "size to write in bytes") failed' "$WORK/serial.log" || { echo "FAIL: wr parseNum msg missing"; ok=0; }
 grep -q "HARNESS-EXIT 00000000" "$WORK/debugcon.log" || { echo "FAIL: harness did not exit cleanly"; ok=0; }
 grep -q "FAULT" "$WORK/debugcon.log" && { echo "FAIL: fault occurred"; ok=0; }
 
 if [ "$ok" = 1 ]; then
-    echo "RESULT: PASS (real CEFDK spi_flash handler executed in QEMU; usage + 'info' output captured on serial; rc=1)"
+    echo "RESULT: PASS (real CEFDK spi_flash handler: usage, info and rd/wr error paths executed; output captured on serial)"
 else
     echo "RESULT: FAIL"
     exit 1

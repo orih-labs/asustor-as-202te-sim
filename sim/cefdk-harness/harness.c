@@ -182,5 +182,23 @@ void harness_main(void)
     puts_("CALLING spi_flash info (argc=2)\n");
     int rc2 = fn(2, argv2);
     puts_("RETURNED rc="); hex((u32)rc2); putc_('\n');
+
+    static char a2[] = "rd";
+    static char abad[] = "zzz";
+    static char a3[] = "0x200000";
+    static char a4[] = "0x10";
+    static char *argv3[] = { a0, a2, abad, a3, a4, 0 };
+    puts_("CALLING spi_flash rd <bad addr> (argc=5)\n");
+    int rc3 = fn(5, argv3);
+    puts_("RETURNED rc="); hex((u32)rc3); putc_('\n');
+
+    static char b2[] = "wr";
+    static char b3[] = "0x0";
+    static char b4[] = "0x200000";
+    static char b5[] = "zzz";
+    static char *argv4[] = { a0, b2, b3, b4, b5, 0 };
+    puts_("CALLING spi_flash wr <bad size> (argc=5)\n");
+    int rc4 = fn(5, argv4);
+    puts_("RETURNED rc="); hex((u32)rc4); putc_('\n');
     finish(0);
 }

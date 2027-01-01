@@ -9,6 +9,10 @@ CALLING spi_flash (argc=1 -> usage)
 RETURNED rc=00000001
 CALLING spi_flash info (argc=2)
 RETURNED rc=00000001
+CALLING spi_flash rd <bad addr> (argc=5)
+RETURNED rc=00000003
+CALLING spi_flash wr <bad size> (argc=5)
+RETURNED rc=00000003
 
 HARNESS-EXIT 00000000
 --- serial ---
@@ -17,4 +21,8 @@ Usage:
   spi_flash <info>  -- print basic info of SPI Flash
   spi_flash <rd|wr> <addr> <buffer> <size>  -- read/write data from/to SPI Flash
 Coming soon! Please be patient. :-)
-RESULT: PASS (real CEFDK spi_flash handler executed in QEMU; usage + 'info' output captured on serial; rc=1)
+Invalid SPI NOR addr in bytes: 'zzz'
+parseNum(argv[2], &addr, "SPI NOR addr in bytes") failed
+Invalid size to write in bytes: 'zzz'
+parseNum(argv[4], &size, "size to write in bytes") failed
+RESULT: PASS (real CEFDK spi_flash handler: usage, info and rd/wr error paths executed; output captured on serial)
