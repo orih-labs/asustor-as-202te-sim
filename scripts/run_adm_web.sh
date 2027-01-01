@@ -40,6 +40,9 @@ if [ "${ADM_WEB_PORTAL:-0}" = "1" ]; then
         exit 1
     }
     BINDS="$BINDS $BUILTIN:/usr/builtin"
+    # expose the portal CGIs under /portal/ (docroot is /usr/webman)
+    ln -sfn /usr/builtin/webman/portal "$SYSROOT/usr/webman/portal"
+    # portal CGIs link libappcentral.so from /usr/builtin/lib
     LDLIB="/usr/builtin/lib"
 fi
 
