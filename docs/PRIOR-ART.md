@@ -197,6 +197,28 @@ relevance to this project.
   - DRM/Mesa stack for the CE5300's SGX545 GPU on modern kernels (OpenGL
     3.1/ES 3.0), no vendor blobs. Relevant if the AS-202TE HDMI/display
     sub-project is ever revived; not needed for a headless NAS.
+- **CEFDK sources exist in the wild — not used by this project.** The 2020
+  "Intel exconfidential" breach (reported by BleepingComputer, Tom's
+  Hardware and linuxreviews) contains `IntelCE-CEFDK RESTRICTED SRC
+  4.5.14421.347211` (NDA source, 2014, CE2600-family). Community projects
+  openly use it (OpenWRT forum, DPC3848VE/Puma6 port). This project does
+  **not** use leaked NDA source: all CEFDK knowledge here comes from RE of
+  the user's own verified dump (clean-room) plus the GPL kernel driver.
+- **Legitimate source lead: RedBoot is GPL.** The AS-202TE MFH carries a
+  `bootloader` entry (RedBoot 1.0023, 128 KiB at `0x915f0`). RedBoot is
+  GPL-2.0/eCos - ASUSTOR must provide its sources on request (as it does
+  for the kernel via `asgpl`). The shell's resident helper library
+  (strcmp/puts/SPI transfer, called by the CEFDK shell) most plausibly
+  lives in that RedBoot segment; obtaining those sources legitimately
+  would complete the picture for a future QEMU emulation of the runtime.
+- **Cross-validation from sibling platforms (public):** the Synology
+  DS214play (CE5300) boot log shows the same CEFDK shell command set and
+  `mfh list` format; the "Barcelona" mini-NAS wiki (matianfu/winsun_mininas_v1)
+  documents the same `mfh init`/YMODEM install flow, the same kbl
+  (kernel-as-bootloader) architecture ASUSTOR uses, and the IntelCE SDK
+  ISO set (base/gpl/cefdk/...); the OpenWRT DPC3848VE thread (CE2600)
+  confirms the autoscript/bootkernel/TFTP/ymodem workflow on the same
+  bootloader family.
 - **LKML — "Skip SBRN and port-wake reads on Intel CE5300"**
   https://lkml.indiana.edu/hypermail/linux/kernel/2610.3/07869.html
   - Upstream EHCI quirk for CE5300 SoCs (`192e:0101` revision >= 6) from
