@@ -175,6 +175,45 @@ Expected: `l2test.py` -> `RESULT: ALL PASS`; `l2update.py` -> `RESULT: PASS`;
 `RESULT: PASS`; `l2bootstrap.py` -> `RESULT: PASS`; `test_alpine_l3.sh` ->
 `RESULT: PASS` (Alpine 3.25.1 x86 userspace).
 
+## Prebuilt binaries (CI artifacts)
+
+Every push to `main` builds the runnable outputs and publishes them as
+GitHub Actions artifacts (expire after the default 90 days; rebuilt on
+each push). Nothing is committed to git:
+
+| artifact | contents |
+|---|---|
+| `ce-drivers` | `out/ce-drivers/*.ko` (production modules: `i2c-pxa`, `i2c-pxa-pci`, `intelce_gpio`, `intelce_wdt`, `ce5xx_sflash`) and `out/ce-drivers-test/*.ko` (QEMU-bind test variants with `CE_QEMU_TEST` PCI IDs) |
+| `buzzctrl` | `buzzctrl` - static i386 binary (PC-speaker buzzer tool) |
+| `alpine-usb-ce` | `alpine-usb.img` (256 MB, CE modules + buzzctrl embedded), `.sha256`, `kernel-version.txt`, `README.txt` |
+
+Download with the GitHub CLI (last successful run of the workflow):
+
+```bash
+cd asustor-as-202te-sim
+RUN=$(gh run list --repo orih-labs/asustor-as-202te-sim --workflow ci.yml \
+    --branch main --status success --limit 1 --json databaseId -q '.[0].databaseId')
+gh run download "$RUN" --repo orih-labs/asustor-as-202te-sim -D /tmp/artifacts
+# or a single artifact:
+gh run download "$RUN" --repo orih-labs/asustor-as-202te-sim -n alpine-usb-ce -D /tmp/artifacts
+```
+
+Then use them directly:
+
+```bash
+# CE kernel modules (load on the AS-202TE / in QEMU test kernels):
+sudo insmod /tmp/artifacts/ce-drivers/ce-drivers/i2c-pxa.ko
+# buzzctrl:
+sudo cp /tmp/artifacts/buzzctrl/buzzctrl /usr/sbin/buzzctrl
+# Alpine USB image (write to USB, or boot in QEMU):
+cd /tmp/artifacts/alpine-usb-ce && sha256sum -c alpine-usb.img.sha256
+```
+(With a single `-n <artifact>` download the files land directly in the
+target directory, without the artifact-name subdirectory.)
+
+Rebuild locally instead: `scripts/build_ce_drivers.sh [--test]`,
+`scripts/build_buzzctrl.sh`, `CE_MODULES=1 scripts/build_alpine_usb.sh`.
+
 ## Key findings
 
 - Correct image for AS-202TE is `X86_3.5.9.RWM1.img` (architecture=x86,
