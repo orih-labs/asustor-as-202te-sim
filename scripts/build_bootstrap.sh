@@ -47,6 +47,10 @@ if ! grep -q -- '-std=gnu11' "$SRC/arch/x86/boot/Makefile"; then
     sed -i '/KBUILD_CFLAGS[[:space:]]*+=[[:space:]]*$(call cc-option, -m32)/a KBUILD_CFLAGS	+= -std=gnu11' \
         "$SRC/arch/x86/boot/Makefile"
 fi
+if ! grep -q -- '-std=gnu11' "$SRC/arch/x86/boot/compressed/Makefile"; then
+    sed -i '/^KBUILD_CFLAGS[[:space:]]*:=/a KBUILD_CFLAGS += -std=gnu11' \
+        "$SRC/arch/x86/boot/compressed/Makefile"
+fi
 
 echo "== configuring kernel =="
 (
