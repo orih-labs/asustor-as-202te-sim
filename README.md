@@ -30,6 +30,9 @@ as mine, so I decided to try it myself. What do I have to lose?
 
 ## Repository layout
 
+- `docs/INSTALL.md` — end-to-end installation guide (build artifacts,
+  prepare the USB stick, install the bootstrap on the AS-202TE, first-boot
+  checks, rollback).
 - `docs/DESIGN.md` — 3-layer simulator architecture (L1 formats, L2 real
   fwupdate validation, L3 QEMU full-system boot).
 - `docs/L2.md` — deep RE notes: official `.img` format, embedded MD5 rule,
