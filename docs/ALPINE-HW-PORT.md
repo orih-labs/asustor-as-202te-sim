@@ -209,9 +209,14 @@ pure userspace on day one.
 ## 5. Ordered port plan
 
 1. `i2c-pxa` + `i2c-pxa-pci` out-of-tree modules -> fan + RTC unblocked
-   (fan-safety critical, do first).
+   (fan-safety critical, do first). **DONE, validated in QEMU**
+   (`captures/28`).
 2. Buzzer via `pcspkr`/`beep` (trivial) or a 50-line `ioperm` tool.
-3. `intelce-gpio` port -> LEDs + buttons.
+3. `intelce-gpio` port -> LEDs + buttons. **DONE, validated in QEMU**
+   (`captures/32`): modern gpiolib port in `drivers-ce/gpio/` (CE5300
+   banks only, no IRQ/PM; originals in `reference-3.4-fork/`). Next on
+   this track: RE the `asleddrv.ko` LED->GPIO map and a small LED
+   daemon; buttons via `gpio-keys-polled`.
 4. `intelce_wdt` port.
 5. `ce5xx_spi_flash` port (optional).
 6. Replace `asleddrv` interface with a small daemon if ADM-style LED states
