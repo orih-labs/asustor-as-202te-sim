@@ -230,15 +230,21 @@ with output assertions:
 - `scripts/test_alpine_usb_qemu.sh` - full CE USB image: OpenRC -> DHCP ->
   SSH login as root; checks release, kernel, network and that the CE i2c
   modules loaded.
+- `python3 sim/board_sim.py all --synthetic` - the complete flash procedure
+  against a **generated** factory-like baseline flash (no flash dump): real
+  `fwupdate` update with `bootstrap.img`, boot from the updated autoscript
+  into the Alpine USB image (kexec + SSH), rollback of the baseline regions,
+  and boot of the restored baseline kernel (marker initramfs).
 - in the `ce-drivers` job: `scripts/test_ce_bind_qemu.sh` - the
   `CE_QEMU_TEST` modules bind to QEMU PCI devices and exercise GPIO MMIO via
   sysfs; plus `scripts/test_ce_drivers_qemu.sh` for module load/unload.
 
-Two tests cannot run in the public CI because they require the verified
-factory flash dump (`local-runs/mtd0.bin`, vendor firmware, gitignored):
-`sim/cefdk-harness/run_harness.sh` (real CEFDK shell handler in QEMU) and
-`python3 sim/board_sim.py all` (fwupdate update -> boot -> rollback ->
-factory boot). Run them locally with your dump.
+The CI downloads the public official `X86_3.5.9.RWM1.img` (sha256 pinned)
+for the real `fwupdate` sysroot and `builtin.tgz` - no extracted vendor
+files are committed. `sim/board_sim.py all` (factory-dump baseline) and
+`sim/cefdk-harness/run_harness.sh` (real CEFDK shell handler in QEMU) still
+need the verified device dump (`local-runs/mtd0.bin`, gitignored); run those
+locally.
 
 ## Key findings
 

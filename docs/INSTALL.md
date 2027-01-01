@@ -160,11 +160,12 @@ sim/cefdk-harness/run_harness.sh      # CEFDK shell handler in QEMU
 ```
 
 All four end with `PASS`/`RESULT: PASS`. The GitHub Actions pipeline runs
-the QEMU tests that do not need vendor firmware (`test_ce_drivers_qemu.sh`,
+the QEMU tests with output assertions: `test_ce_drivers_qemu.sh`,
 `test_ce_bind_qemu.sh`, `test_bootstrap_dump.sh`, `test_alpine_l3.sh`,
-`test_alpine_usb_qemu.sh`) and asserts their output; `sim/cefdk-harness/
-run_harness.sh` and `sim/board_sim.py all` stay local because they need your
-`local-runs/mtd0.bin` dump.
+`test_alpine_usb_qemu.sh` and `sim/board_sim.py all --synthetic` (a
+generated factory-like baseline flash - no device dump needed). The
+factory-dump baseline (`sim/board_sim.py all`) and `sim/cefdk-harness/
+run_harness.sh` still run locally against your `local-runs/mtd0.bin`.
 
 ## 3. Write the USB stick
 

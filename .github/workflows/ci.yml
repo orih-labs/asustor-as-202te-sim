@@ -212,8 +212,19 @@ jobs:
       - name: build buzzctrl
         run: scripts/build_buzzctrl.sh
 
+      - name: fetch official ADM 3.5.9.RWM1 image (public download, sha256 pinned)
+        run: |
+          curl -fsSL -o X86_3.5.9.RWM1.img \
+            https://downloadgb.asustor.com/download/adm/X86_3.5.9.RWM1.img
+          echo "5d8ccdb96baa840f906cb849675a8850aa9a6925d2628007cf134499108069e1  X86_3.5.9.RWM1.img" | sha256sum -c -
+          scripts/prepare_sysroot.sh X86_3.5.9.RWM1.img
+          scripts/prepare_update_sysroot.sh
+
       - name: build stage-1 bootstrap kernel + initramfs
         run: scripts/build_bootstrap.sh
+
+      - name: build custom bootstrap ADM image (uses extracted/builtin.tgz)
+        run: scripts/build_bootstrap_img.sh
 
       - name: QEMU test - bootstrap dumpflash/shell modes (output asserted)
         run: scripts/test_bootstrap_dump.sh
@@ -228,3 +239,8 @@ jobs:
 
       - name: QEMU test - Alpine USB boot + OpenRC + DHCP + SSH (output asserted)
         run: scripts/test_alpine_usb_qemu.sh
+
+      - name: QEMU test - board_sim with generated baseline (update/boot/rollback/boot)
+        run: |
+          python3 sim/board_sim.py all --synthetic \
+            --flash /tmp/board-sim/synth-state.bin

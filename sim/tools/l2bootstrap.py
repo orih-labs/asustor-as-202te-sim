@@ -73,36 +73,45 @@ def main():
         initr = open(os.path.join(BOOT, "initramfs.cpio.gz"), "rb").read()
         builtin = open(os.path.join(EXTRACTED, "builtin.tgz"), "rb").read()
         ksize, isize = len(bz), len(initr)
-        koff, roff = KERNEL_OFF, KERNEL_OFF + ksize
 
         flash = open(os.path.join(SYSROOT, "dev", "mtd0"), "rb").read()
+        base_ents = {}
         if base is not None:
             print(f"SIM_FLASH_BASE: {BASE}")
-            print(f"  factory bootprop 0x80170-0x80200 before update: {base[0x80170:0x80200].hex()}")
-            print(f"  factory bootprop 0x80170-0x80200 after update:  {flash[0x80170:0x80200].hex()}")
+            print(f"  bootprop 0x80170-0x80200 before update: {base[0x80170:0x80200].hex()}")
+            print(f"  bootprop 0x80170-0x80200 after update:  {flash[0x80170:0x80200].hex()}")
+            base_ents = {e["type"]: (e["offset"], e["size"])
+                         for e in l2update.parse_entries(
+                             base[MFH_OFF:MFH_OFF + mfhtool.RAW_SIZE])}
         entries = l2update.parse_entries(flash[MFH_OFF:MFH_OFF + mfhtool.RAW_SIZE])
         got = {e["type"]: (e["offset"], e["size"]) for e in entries}
-        if base is not None:
-            # verified factory base: the existing script entry at 0x080800 is
-            # reused in place by Mfh_Write_Autoscript (same finding as l2update)
-            want = {
-                0x0E: (BP, 0x80000),
-                0x15: (0x00080800, 0x00000800),
-                0x07: (koff, ksize),
-                0x0B: (roff, isize),
-            }
+        # The script entry is reused in place when the base flash already has
+        # one (factory layout: 0x80800/0x800); on a blank/synthetic flash
+        # without a script entry fwupdate places it at SCRIPT_OFF.
+        if 0x15 in base_ents:
+            script_off, script_size = base_ents[0x15]
         else:
-            want = {
-                0x0E: (BP, 0x80000),
-                0x15: (SCRIPT_OFF, 0xAA),
-                0x07: (koff, ksize),
-                0x0B: (roff, isize),
-            }
+            script_off, script_size = SCRIPT_OFF, 0xAA
+        want = {
+            0x0E: (BP, 0x80000),
+            0x15: (script_off, script_size),
+        }
         for ty, pair in want.items():
             if got.get(ty) != pair:
                 print(f"FAIL entry type 0x{ty:x}: want {tuple(hex(x) for x in pair)} got {got.get(ty)}")
                 ok = False
-        print("MFH kernel:", hex(koff), hex(ksize), "ramdisk:", hex(roff), hex(isize))
+        # kernel/ramdisk offsets are layout-dependent (they can move when the
+        # base MFH has a different set of entries); verify them dynamically.
+        koff, ksize_got = got.get(0x07, (0, 0))
+        roff, isize_got = got.get(0x0B, (0, 0))
+        if ksize_got != ksize:
+            print(f"FAIL kernel entry size {ksize_got} != bzImage {ksize}")
+            ok = False
+        if isize_got != isize:
+            print(f"FAIL ramdisk entry size {isize_got} != initramfs {isize}")
+            ok = False
+        print("MFH kernel:", hex(koff), hex(ksize_got),
+              "ramdisk:", hex(roff), hex(isize_got))
 
         # autoscript generated from the new MFH entries
         script = (
@@ -110,7 +119,6 @@ def main():
             f"spi_flash rd 0x{roff:08x} 0x02000000 0x{isize:08x}\x00"
             "bootflash\x00"
         ).encode()
-        script_off = 0x00080800 if base is not None else SCRIPT_OFF
         if flash[script_off:script_off + len(script)] != script:
             print("FAIL autoscript mismatch at " + hex(script_off))
             print(" got :", flash[script_off:script_off + len(script)])
@@ -157,13 +165,20 @@ def main():
                     ranges.append((start, prev + 1))
                     start = prev = i
                 ranges.append((start, prev + 1))
-            # expected write areas over the factory base: MFH + reused autoscript
-            # entry, the CEFDK-visible bootprop (fwupdate DOES update kernel/
-            # initramfs offset+size there, plus a 32-byte hash blob at 0x801e0),
-            # the sysparam copy at 0xb65f0, and the kernel/ramdisk data area
-            # (bounded by the factory initramfs end 0x3ed1de+0xc12278=0xfff456)
-            allowed = [(0x80000, 0x81000), (0x80170, 0x80200),
-                       (0xB65F0, 0xB6640), (0x170AAE, 0xFFF456)]
+            # expected write areas over the base: MFH + script entry region,
+            # the sysparam copy at 0xb65f0, and the kernel/ramdisk payload area
+            # (spanning both the base and the updated payload placements).
+            payload_ranges = []
+            for ty in (0x07, 0x0B):
+                for m in (base_ents, got):
+                    if ty in m:
+                        o, sz = m[ty]
+                        payload_ranges.append((o, o + sz))
+            plo = min(o for o, _ in payload_ranges)
+            phi = max(e for _, e in payload_ranges)
+            allowed = [(0x80000, 0x81000),
+                       (BP + 0x5000, BP + 0x5000 + 0x110),
+                       (plo, phi)]
             bad = [(lo, hi) for lo, hi in ranges
                    if not any(al <= lo and hi <= ah for al, ah in allowed)]
             print(f"changed bytes: {len(changed)} in {len(ranges)} ranges "
