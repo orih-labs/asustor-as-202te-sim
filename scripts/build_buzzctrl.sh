@@ -29,12 +29,15 @@ if [ ! -x "$WORK/usr/bin/gcc" ]; then
         curl -fsSL -o "$MINI" "$MINI_URL"
     fi
     echo "$MINI_SHA  $MINI" | sha256sum -c -
+    echo "== extracting minirootfs =="
     tar -xzf "$MINI" -C "$WORK"
     cp /etc/resolv.conf "$WORK/etc/resolv.conf"
     printf 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main\n' > "$WORK/etc/apk/repositories"
     QEMU_PATH="$SIM/tools/qemu/root/usr/bin/qemu-i386"
+    echo "== apk add gcc musl-dev (inside Alpine rootfs) =="
     SIM_EXTRA_BINDS="$QEMU_PATH:/usr/bin/qemu-i386 /dev/null:/dev/null /dev/zero:/dev/zero /dev/urandom:/dev/urandom" \
-        "$SIM/tools/sandbox.sh" "$WORK" /sbin/apk --root / --no-cache add gcc musl-dev >/dev/null
+        "$SIM/tools/sandbox.sh" "$WORK" /sbin/apk --root / --no-cache add gcc musl-dev 2>&1 | tail -5 || {
+            echo "apk add failed (rc=$?)" >&2; exit 1; }
 fi
 
 cp "$ROOT/tools/buzzctrl/buzzctrl.c" "$WORK/buzzctrl.c"
