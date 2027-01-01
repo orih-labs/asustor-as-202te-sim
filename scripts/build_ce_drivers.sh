@@ -66,8 +66,10 @@ if [ "$need_tool_rebuild" = 1 ]; then
         curl -fsSL -o "$KDIR/scripts/mod/devicetable-offsets.c" \
             "$KERNELORG/scripts/mod/devicetable-offsets.c?h=v${LTS_VER}"
     KINCS="-I$KDIR/include -I$KDIR/include/generated -I$KDIR/include/generated/uapi -I$KDIR/include/uapi -I$KDIR/arch/x86/include -I$KDIR/arch/x86/include/generated -I$KDIR/arch/x86/include/uapi -I$KDIR/arch/x86/include/generated/uapi"
-    # devicetable-offsets.h must be compiled with -m32 (i386 struct sizes).
-    gcc -S -P -m32 -nostdinc -D__KERNEL__ \
+    # devicetable-offsets.h must be compiled with -m32 (i386 struct sizes)
+    # and -std=gnu11 (kernel headers use `typedef _Bool bool`, which newer
+    # default standards, e.g. gnu23, reject).
+    gcc -S -P -m32 -std=gnu11 -nostdinc -D__KERNEL__ \
         -include "$KDIR/include/linux/kconfig.h" $KINCS \
         -o "$KDIR/scripts/mod/devicetable-offsets.s" \
         "$KDIR/scripts/mod/devicetable-offsets.c"
