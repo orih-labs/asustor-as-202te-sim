@@ -217,6 +217,29 @@ target directory, without the artifact-name subdirectory.)
 Rebuild locally instead: `scripts/build_ce_drivers.sh [--test]`,
 `scripts/build_buzzctrl.sh`, `CE_MODULES=1 scripts/build_alpine_usb.sh`.
 
+### QEMU tests in CI
+
+The `qemu-tests` job builds the stage-1 bootstrap kernel/initramfs (plus the
+CE modules, buzzctrl and the CE Alpine USB image) and runs real QEMU boots
+with output assertions:
+
+- `scripts/test_bootstrap_dump.sh` - `bootstrap=dumpflash` and
+  `bootstrap=shell` modes (stage-1 must not kexec).
+- `scripts/test_alpine_l3.sh` - bootstrap -> kexec -> Alpine 3.25.1 x86
+  userspace marker.
+- `scripts/test_alpine_usb_qemu.sh` - full CE USB image: OpenRC -> DHCP ->
+  SSH login as root; checks release, kernel, network and that the CE i2c
+  modules loaded.
+- in the `ce-drivers` job: `scripts/test_ce_bind_qemu.sh` - the
+  `CE_QEMU_TEST` modules bind to QEMU PCI devices and exercise GPIO MMIO via
+  sysfs; plus `scripts/test_ce_drivers_qemu.sh` for module load/unload.
+
+Two tests cannot run in the public CI because they require the verified
+factory flash dump (`local-runs/mtd0.bin`, vendor firmware, gitignored):
+`sim/cefdk-harness/run_harness.sh` (real CEFDK shell handler in QEMU) and
+`python3 sim/board_sim.py all` (fwupdate update -> boot -> rollback ->
+factory boot). Run them locally with your dump.
+
 ## Key findings
 
 - Correct image for AS-202TE is `X86_3.5.9.RWM1.img` (architecture=x86,

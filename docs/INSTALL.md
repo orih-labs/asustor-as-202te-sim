@@ -159,7 +159,12 @@ scripts/test_ce_drivers_qemu.sh       # module load/unload on Alpine 7.3.11
 sim/cefdk-harness/run_harness.sh      # CEFDK shell handler in QEMU
 ```
 
-All four end with `PASS`/`RESULT: PASS`.
+All four end with `PASS`/`RESULT: PASS`. The GitHub Actions pipeline runs
+the QEMU tests that do not need vendor firmware (`test_ce_drivers_qemu.sh`,
+`test_ce_bind_qemu.sh`, `test_bootstrap_dump.sh`, `test_alpine_l3.sh`,
+`test_alpine_usb_qemu.sh`) and asserts their output; `sim/cefdk-harness/
+run_harness.sh` and `sim/board_sim.py all` stay local because they need your
+`local-runs/mtd0.bin` dump.
 
 ## 3. Write the USB stick
 
