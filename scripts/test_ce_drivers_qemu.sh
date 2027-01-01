@@ -57,7 +57,11 @@ PY
     cp bin/busybox* "$BUSYBOX"
 fi
 cp "$BUSYBOX" initrd/bin/
-cp "$OUT/i2c-pxa.ko" "$OUT/i2c-pxa-pci.ko" "$OUT/intelce_gpio.ko" initrd/m/
+cp "$OUT"/*.ko initrd/m/
+# SPI-NOR stack (the ce5xx_sflash master serves the flash via m25p80)
+for dep in kernel/drivers/mtd/spi-nor/spi-nor.ko.gz kernel/drivers/mtd/spi-nor/m25p80.ko.gz; do
+    cp "lib/modules/${LTS_VER}-0-lts/$dep" initrd/m/ 2>/dev/null || true
+done
 cp i2c-core.ko.gz i2c-smbus.ko.gz initrd/m2/
 
 cat > initrd/init <<'INIT'
@@ -71,8 +75,14 @@ echo "___I2C-TEST-BEGIN___"
 /bin/busybox insmod /m/i2c-pxa.ko && echo "___I2CPXA-LOADED___" || echo "___I2CPXA-FAIL___"
 /bin/busybox insmod /m/i2c-pxa-pci.ko && echo "___I2CPPCI-LOADED___" || echo "___I2CPPCI-FAIL___"
 /bin/busybox insmod /m/intelce_gpio.ko && echo "___GPIO-LOADED___" || echo "___GPIO-FAIL___"
+/bin/busybox insmod /m/intelce_wdt.ko && echo "___WDT-LOADED___" || echo "___WDT-FAIL___"
+/bin/busybox insmod /m/spi-nor.ko.gz 2>/dev/null; /bin/busybox insmod /m/m25p80.ko.gz 2>/dev/null
+/bin/busybox insmod /m/ce5xx_sflash.ko && echo "___SFLASH-LOADED___" || echo "___SFLASH-FAIL___"
 echo "== loaded modules =="
 /bin/busybox cut -d' ' -f1 /proc/modules
+/bin/busybox rmmod ce5xx_sflash && echo "___SFLASH-RMMOD-OK___" || echo "___RMMOD0-FAIL___"
+/bin/busybox rmmod m25p80 2>/dev/null; /bin/busybox rmmod spi-nor 2>/dev/null
+/bin/busybox rmmod intelce_wdt && echo "___WDT-RMMOD-OK___" || echo "___RMMOD0-FAIL___"
 /bin/busybox rmmod intelce_gpio && echo "___GPIO-RMMOD-OK___" || echo "___RMMOD0-FAIL___"
 /bin/busybox rmmod i2c-pxa-pci && echo "___I2CPPCI-RMMOD-OK___" || echo "___RMMOD1-FAIL___"
 /bin/busybox rmmod i2c-pxa && echo "___I2CPXA-RMMOD-OK___" || echo "___RMMOD2-FAIL___"
@@ -99,7 +109,7 @@ grep -aq '___I2CPXA-RMMOD-OK___' qemu.log && \
 grep -aq '___I2C-TEST-END___' qemu.log && RESULT=0
 
 if [ "$RESULT" = 0 ]; then
-    echo "RESULT: PASS (i2c-pxa + i2c-pxa-pci load and unload on ${LTS_VER}-0-lts)"
+    echo "RESULT: PASS (i2c-pxa, i2c-pxa-pci, intelce_gpio, intelce_wdt and ce5xx_sflash load and unload on ${LTS_VER}-0-lts)"
 else
     echo "RESULT: FAIL" >&2
     exit 1

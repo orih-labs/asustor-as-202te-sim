@@ -1,0 +1,19 @@
+== fetching Alpine linux-lts kernel ==
+<stdin>:5: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+<stdin>:8: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+== assembling test initramfs ==
+== booting Alpine 7.3.11-0-lts in QEMU ==
+___I2C-TEST-BEGIN___
+___I2CCORE-LOADED___
+___SMBUS-LOADED___
+___I2CPXA-LOADED___
+___I2CPPCI-LOADED___
+___GPIO-LOADED___
+___WDT-LOADED___
+___WDT-RMMOD-OK___
+___GPIO-RMMOD-OK___
+___I2CPPCI-RMMOD-OK___
+___I2CPXA-RMMOD-OK___
+___CORE-RMMOD-OK___
+___I2C-TEST-END___
+RESULT: PASS (i2c-pxa, i2c-pxa-pci, intelce_gpio and intelce_wdt load and unload on 7.3.11-0-lts)

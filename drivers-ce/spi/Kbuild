@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0
+# SPDX-FileCopyrightText: Intel Corporation / ASUSTOR Computer Inc.
+# Out-of-tree Kbuild for the CE5315 SPI-flash controller (see docs/ALPINE-HW-PORT.md).
+obj-m += ce5xx_sflash.o
+ce5xx_sflash-y := ce5xx-sflash.o

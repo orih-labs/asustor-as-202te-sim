@@ -217,7 +217,13 @@ pure userspace on day one.
    banks only, no IRQ/PM; originals in `reference-3.4-fork/`). Next on
    this track: RE the `asleddrv.ko` LED->GPIO map and a small LED
    daemon; buttons via `gpio-keys-polled`.
-4. `intelce_wdt` port.
-5. `ce5xx_spi_flash` port (optional).
+4. `intelce_wdt` port. **DONE, validated in QEMU** (`captures/33`):
+   modern watchdog_core port in `drivers-ce/watchdog/` (PCI `8086:094A`,
+   62.5 MHz clock, unlock key 0x482e, 1..68 s).
+5. `ce5xx_spi_flash` port. **DONE, validated in QEMU** (`captures/34`):
+   modern spi_master transfer_one_message port in `drivers-ce/spi/`
+   (PCI `8086:08A0`, legacy 1-bit/3-byte CSR mode, chip select 0 =
+   S25FL129P1 registered for the m25p80/spi-nor stack). The
+   memory-window (BAR1) fast path is not implemented - CSR reads only.
 6. Replace `asleddrv` interface with a small daemon if ADM-style LED states
    are wanted; extract the LED->GPIO map from `asleddrv.ko` by RE.

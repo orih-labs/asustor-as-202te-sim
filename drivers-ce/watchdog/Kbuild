@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0
+# SPDX-FileCopyrightText: Intel Corporation
+# Out-of-tree Kbuild for the CE5315 watchdog (see docs/ALPINE-HW-PORT.md).
+obj-m += intelce_wdt.o
+intelce_wdt-y := intelce-wdt.o

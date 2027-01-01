@@ -93,6 +93,13 @@ cp "$ROOT"/drivers-ce/gpio/intelce-gpio.c "$ROOT"/drivers-ce/gpio/Kbuild \
     "$BUILD"/
 make -C "$KDIR" M="$BUILD" modules
 cp "$SRC"/*.c "$SRC"/*.h "$SRC"/Kbuild "$BUILD"/ 2>/dev/null || true
+# watchdog: flat build with its own Kbuild
+cp "$ROOT"/drivers-ce/watchdog/intelce-wdt.c "$ROOT"/drivers-ce/watchdog/Kbuild \
+    "$BUILD"/
+make -C "$KDIR" M="$BUILD" modules
+# spi-flash controller: flat build with its own Kbuild
+cp "$ROOT"/drivers-ce/spi/ce5xx-sflash.c "$ROOT"/drivers-ce/spi/Kbuild \
+    "$BUILD"/
 make -C "$KDIR" M="$BUILD" modules
 cp "$BUILD"/*.ko "$OUT"/
 

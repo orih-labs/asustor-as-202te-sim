@@ -170,6 +170,13 @@
   `drivers-ce/gpio/reference-3.4-fork/`. Builds alongside the i2c
   modules (`scripts/build_ce_drivers.sh`) and loads/unloads on the real
   Alpine kernel in QEMU (`captures/32`).
+- **Watchdog + SPI-flash controller ports done** (`captures/33/34`):
+  `intelce-wdt` (modern watchdog_core, PCI 0x094A) and `ce5xx-sflash`
+  (modern spi_master transfer_one_message, PCI 0x08a0, legacy CSR mode,
+  flash device instantiated via spi_new_device for the m25p80 stack);
+  originals in `reference-3.4-fork/`. All five CE modules now build
+  together (`scripts/build_ce_drivers.sh`) and load/unload on the real
+  Alpine kernel in QEMU.
 - **CE i2c driver port implemented and validated** (follow-up on
   `docs/ALPINE-HW-PORT.md`): `i2c-pxa` + `i2c-pxa-pci` (Linux `v7.3.11`
   base + openHC patches) build out-of-tree against the Alpine
