@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0
+# SPDX-FileCopyrightText: ASUSTOR Computer Inc. / Intel Corporation / openHC (Joseph Telaak)
+# Out-of-tree Kbuild for the CE5315 I2C modules (see docs/ALPINE-HW-PORT.md).
+# Usage:
+#   make -C <linux-headers-dir> M=<this dir> modules ARCH=i386
+obj-m += i2c-pxa.o i2c-pxa-pci.o

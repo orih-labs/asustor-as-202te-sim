@@ -110,17 +110,28 @@ the vendor's error/warning/shutdown beep patterns). The vendor call sites:
   intel_media_proc_gen3.c` at boot. For the out-of-tree port we reimplement
   it inside the module with `pci_get_bus_and_slot(0, 0)` + config reads.
 
-Port plan:
-1. Build `i2c-pxa.ko` + `i2c-pxa-pci.ko` from `drivers-ce/i2c/` against the
-   Alpine kernel headers (3.4->7.3 deltas: remove `<linux/of_i2c.h>`,
-   `__devinit`, gpiod/i2c API cleanups; mostly mechanical).
-2. `/dev/i2c-2` appears; then either:
-   - let mainline `lm63` (already packaged, `=m`) bind at `0x4c` and use
-     `fancontrol`/lm-sensors; or
-   - reimplement the vendor `Lm63_*` register sequence over i2c-dev (few
-     registers; the vendor lib is i386/glibc and could even run in a glibc
-     chroot).
-3. DS1307 RTC binds at bus 3, `0x68` with the packaged `rtc-ds1307`.
+Port plan (as of 2027-01-01: **implemented and validated**):
+1. `i2c-pxa.ko` + `i2c-pxa-pci.ko` build out-of-tree from `drivers-ce/i2c/`
+   against the Alpine `linux-lts-dev` headers (kernel 7.3.11-0-lts, x86_32)
+   with `scripts/build_ce_drivers.sh`; base is the v7.3.11 upstream source
+   with the openHC patches applied (`openHC-0001-i2c-pxa-ce5300-dt.patch`:
+   4 controllers, no device-tree requirement, optional clock;
+   `openHC-0013-i2c-pxa-build-on-x86_64.patch`: widen Kconfig to X86) plus a
+   `module_pci_driver`/`MODULE_LICENSE` fix (mainline builds it built-in).
+   Both modules **load and unload on the real Alpine kernel in QEMU**
+   (`scripts/test_ce_drivers_qemu.sh`, capture
+   `28_ce-i2c-modules-PASS.log`; CI runs this via `.github/workflows/ci.yml`).
+   The ASUSTOR 3.4 fork stays in `drivers-ce/i2c/reference-3.4-fork/` as the
+   reference for the CE5300 `iwcr` quirk (below).
+2. Device instantiation without device tree: once the bus exists on
+   hardware, instantiate from userspace via the standard sysfs interface
+   (`echo lm63 0x4c > /sys/bus/i2c/devices/i2c-2/new_device`, `echo ds1307
+   0x68 > /sys/bus/i2c/devices/i2c-3/new_device`) — the packaged `lm63` and
+   `rtc-ds1307` modules bind from there.
+3. Open question for hardware validation: the ASUSTOR fork writes the CE5300
+   `iwcr` workaround register (0x12, when host-bridge revision >= 4); the
+   openHC 7.3 base does not include it. If `i2c-2` misbehaves on the board,
+   port that quirk from `reference-3.4-fork/i2c-pxa.c` (search `set_iwcr`).
 
 Fan-safety note: the LM63 has its own automatic modes; verify on hardware
 what state the fan is in between CEFDK handoff and driver bind before running

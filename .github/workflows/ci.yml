@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# CI for the AS-202TE revival project (offline/offline-simulated parts only).
+#
+# Hardening notes:
+#   - Only `push`/`pull_request` triggers (never pull_request_target /
+#     workflow_run / issue_comment): this workflow executes repository code
+#     and must never run in the context of a fork PR with a write token.
+#   - Top-level permissions are read-only; no secrets are used.
+#   - Third-party/first-party actions are pinned to commit SHAs.
+#   - No `${{ }}` interpolation inside `run:` blocks (nothing is expanded
+#     into shell from event data).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    name: static checks (bash syntax, python compile, TFTP smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: bash syntax check (every shell script)
+        run: |
+          set -e
+          fail=0
+          for f in scripts/*.sh sim/tools/*.sh; do
+            bash -n "$f" || { echo "SYNTAX FAIL: $f"; fail=1; }
+          done
+          exit "$fail"
+
+      - name: python compile (every python tool)
+        run: |
+          set -e
+          python3 -m py_compile sim/tools/*.py scripts/*.py
+
+      - name: shellcheck (informational, non-gating)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y shellcheck
+          shellcheck scripts/*.sh sim/tools/*.sh || true
+
+      - name: TFTP read-only server smoke test (RFC 1350)
+        run: |
+          set -e
+          mkdir -p /tmp/tftp-root
+          printf 'as202te tftp smoke test payload\n' > /tmp/tftp-root/smoke.bin
+          python3 scripts/tftp_server.py /tmp/tftp-root 1069 &
+          server=$!
+          sleep 2
+          python3 - <<'PY'
+          import socket, sys
+
+          sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+          sock.settimeout(5)
+          sock.sendto(b"\x00\x01smoke.bin\x00octet\x00", ("127.0.0.1", 1069))
+          data = b""
+          block = 1
+          while True:
+              payload, _ = sock.recvfrom(1024 + 4)
+              opcode = int.from_bytes(payload[:2], "big")
+              if opcode == 5:  # ERROR
+                  sys.exit("server returned ERROR: " + payload[4:].decode(errors="replace"))
+              assert opcode == 3 and int.from_bytes(payload[2:4], "big") == block
+              data += payload[4:]
+              sock.sendto(b"\x00\x04" + block.to_bytes(2, "big"), ("127.0.0.1", 1069))
+              block += 1
+              if len(payload) < 512 + 4:
+                  break
+          expected = open("/tmp/tftp-root/smoke.bin", "rb").read()
+          assert data == expected, "payload mismatch"
+          print("TFTP smoke test OK (%d bytes)" % len(data))
+          PY
+          kill "$server" 2>/dev/null || true
+          wait "$server" 2>/dev/null || true
+
+  ce-drivers:
+    name: CE i2c modules (build out-of-tree + QEMU load/unload on Alpine 7.3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: toolchain (gcc -m32 for i386 kernel modules)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y gcc-multilib
+
+      - name: qemu-system (project installer, apt-get download only)
+        run: |
+          sudo apt-get update -q
+          scripts/install_qemu_system.sh
+
+      - name: build + QEMU load/unload test
+        run: |
+          scripts/build_ce_drivers.sh --test

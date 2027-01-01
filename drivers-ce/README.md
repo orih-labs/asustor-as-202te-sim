@@ -7,9 +7,19 @@ verbatim from the official ASUSTOR GPL kernel drop
 
 Full analysis and port plan: `docs/ALPINE-HW-PORT.md`.
 
+drivers-ce/i2c/ carries the **ported, buildable** port (base: Linux
+`v7.3.11`, with openHC patches `0001`/`0013` applied — see the patch files
+and the provenance notes in each source; `i2c-pxa-pci.c` additionally got
+`module_pci_driver` + `MODULE_LICENSE` because mainline builds it
+built-in only). The unported ASUSTOR 3.4.26 fork is kept for reference in
+`drivers-ce/i2c/reference-3.4-fork/`. Build:
+`scripts/build_ce_drivers.sh` (validated: both modules load and unload on
+the real Alpine `7.3.11-0-lts` kernel in QEMU —
+`docs/serial-console/captures/28_ce-i2c-modules-PASS.log`).
+
 | Directory | Driver | Purpose |
 |---|---|---|
-| `i2c/` | `i2c-pxa` + `i2c-pxa-pci` | I2C controller (PCI `8086:2e68`, 4x, CE5300 fork with the `iwcr` workaround) — carries the LM63 fan controller (bus 2, `0x4c`) and the DS1307 RTC (bus 3, `0x68`) |
+| `i2c/` | `i2c-pxa` + `i2c-pxa-pci` (ported) | I2C controller (PCI `8086:2e68`, 4 controllers) — carries the LM63 fan controller (bus 2, `0x4c`) and the DS1307 RTC (bus 3, `0x68`) |
 | `gpio/` | `intelce-gpio` | GPIO controller (PCI `8086:2e67`) — LEDs, buttons (GPIO 11/13/14) |
 | `spi/` | `ce5xx_spi_flash` | SPI-NOR MTD device (16 MiB S25FL129P1) for flash access from Linux |
 | `watchdog/` | `intelce_wdt` | Hardware watchdog |

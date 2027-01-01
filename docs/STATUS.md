@@ -140,6 +140,17 @@
   Alpine 3.25.1 + SSH (`captures/25_...-PASS.log`). Chain closed offline:
   real dump -> verified layout -> real fwupdate custom update over factory
   layout -> post-flash payload boots and kexecs into Alpine.
+- **CE i2c driver port implemented and validated** (follow-up on
+  `docs/ALPINE-HW-PORT.md`): `i2c-pxa` + `i2c-pxa-pci` (Linux `v7.3.11`
+  base + openHC patches) build out-of-tree against the Alpine
+  `linux-lts-dev` headers with `scripts/build_ce_drivers.sh` and load /
+  unload on the real Alpine `7.3.11-0-lts` kernel in QEMU
+  (`scripts/test_ce_drivers_qemu.sh`, capture
+  `28_ce-i2c-modules-PASS.log`). CI pipeline added
+  (`.github/workflows/ci.yml`: bash syntax + python compile + TFTP smoke
+  test, and the CE i2c build + QEMU test; hardened: read-only permissions,
+  non-privileged triggers, SHA-pinned checkout, no event interpolation in
+  `run:` blocks; dependabot keeps the pins fresh).
 - **ADM web UI simulator** (`scripts/run_adm_web.sh`): the REAL ADM
   lighttpd 1.4.29 + webman CGIs run inside the L2 sandbox (qemu-i386 +
   proot) and are reachable from the host browser
