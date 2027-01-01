@@ -25,16 +25,17 @@ QSHARES=("$QSYS/root/usr/share/qemu" "$QSYS/root/usr/share/seabios")
     python3 "$ROOT/sim/cefdk_runtime.py" >/dev/null
 mkdir -p "$WORK"
 
-cp "$ROOT/out/cefdk-runtime/helpers-0xc0000.bin" "$HERE/helpers.bin"
-cp "$ROOT/out/cefdk-runtime/shell-0x800000.bin" "$HERE/shell.bin"
-cp "$ROOT/out/cefdk-runtime/s1-0xf0000.bin" "$HERE/s1.bin"
+# firmware-derived blobs + build artefacts stay in the gitignored workdir
+cp "$ROOT/out/cefdk-runtime/helpers-0xc0000.bin" "$WORK/helpers.bin"
+cp "$ROOT/out/cefdk-runtime/shell-0x800000.bin" "$WORK/shell.bin"
+cp "$ROOT/out/cefdk-runtime/s1-0xf0000.bin" "$WORK/s1.bin"
 
 echo "== building harness =="
-cd "$HERE"
+cd "$WORK"
 gcc -m32 -ffreestanding -fno-pic -fno-stack-protector \
-    -fno-asynchronous-unwind-tables -O2 -c harness.c -o "$WORK/harness.o"
-gcc -m32 -c multiboot.S -o "$WORK/multiboot.o"
-ld -m elf_i386 -T link.ld -o "$WORK/harness.elf" \
+    -fno-asynchronous-unwind-tables -O2 -c "$HERE/harness.c" -o "$WORK/harness.o"
+gcc -m32 -c "$HERE/multiboot.S" -o "$WORK/multiboot.o"
+ld -m elf_i386 -T "$HERE/link.ld" -o "$WORK/harness.elf" \
     "$WORK/harness.o" "$WORK/multiboot.o" 2>/dev/null
 
 echo "== running in QEMU (qemu-system-i386, multiboot) =="
