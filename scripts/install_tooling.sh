@@ -17,8 +17,18 @@ echo "$QEMU_SHA  qemu-user.deb" | sha256sum -c -
 dpkg-deb -x qemu-user.deb root
 rm -f qemu-user.deb
 cd "$DEST/proot"
-apt-get download proot libtalloc2
-dpkg-deb -x proot_*.deb root
-dpkg-deb -x libtalloc2_*.deb root
-rm -f proot_*.deb libtalloc2_*.deb
+# Ubuntu's proot 5.4.0 exits with status 182 in this sandbox (reproduced
+# locally with the 26.04 package); pin the working Debian trixie 5.1.0
+# build and its libtalloc2 instead.
+PROOT_URL="http://deb.debian.org/debian/pool/main/p/proot/proot_5.1.0-1.3+b1_amd64.deb"
+PROOT_SHA="7ca9260edf1ca6666f9b33e1da551638055934d673117acd135ff5367f420744"
+TALLOC_URL="http://deb.debian.org/debian-security/pool/updates/main/s/samba/libtalloc2_2.6.0+samba4.22.11+dfsg-0+deb13u3_amd64.deb"
+TALLOC_SHA="b9d4d01ff95dedc49c9b41d394da4b81757593044be2d50011ac1f56fde7b390"
+curl -fsSL -o proot.deb "$PROOT_URL"
+echo "$PROOT_SHA  proot.deb" | sha256sum -c -
+curl -fsSL -o libtalloc2.deb "$TALLOC_URL"
+echo "$TALLOC_SHA  libtalloc2.deb" | sha256sum -c -
+dpkg-deb -x proot.deb root
+dpkg-deb -x libtalloc2.deb root
+rm -f proot.deb libtalloc2.deb
 echo "OK: qemu=$DEST/qemu/root/usr/bin/qemu-i386 proot=$DEST/proot/root/usr/bin/proot"
