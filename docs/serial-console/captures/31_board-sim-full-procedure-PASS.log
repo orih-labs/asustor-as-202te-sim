@@ -1,0 +1,39 @@
+== board_sim: flash state seeded from /home/hadmin/workspace/asustor-as-202te/local-runs/mtd0.bin ==
+== board_sim: update (real fwupdate over the flash state) ==
+SIM_FLASH_BASE: fake flash seeded from /home/hadmin/workspace/asustor-as-202te/local-runs/board-sim/flash-state.bin
+  factory bootprop 0x80170-0x80200 before update: 0000000000000000070000000000000000000080ae0a170030c727000000000000000000000000000b0000000000000000000080ded13e007822c1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000061a7e817b69ba04e29f8b50fef22846ba20901f837ae533ac32c7dcd342805b3
+fwupdate exit: 0
+SIM_FLASH_BASE: /home/hadmin/workspace/asustor-as-202te/local-runs/board-sim/flash-state.bin
+  factory bootprop 0x80170-0x80200 before update: 0000000000000000070000000000000000000080ae0a170030c727000000000000000000000000000b0000000000000000000080ded13e007822c1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000061a7e817b69ba04e29f8b50fef22846ba20901f837ae533ac32c7dcd342805b3
+  factory bootprop 0x80170-0x80200 after update:  0000000000000000070000000000000000000080ae0a1700002e1d000000000000000000000000000b0000000000000000000080ae383400b12a100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cfedd20c0ea7b05a893c6a3d264cb7e8e5999abc6bd0c0fd6d1334dd467c69a5
+MFH kernel: 0x170aae 0x1d2e00 ramdisk: 0x3438ae 0x102ab1
+autoscript at 0x80800: spi_flash rd 0x00170aae 0x00200000 0x001d2e00 | spi_flash rd 0x003438ae 0x02000000 0x00102ab1 | bootflash | 
+sysparam: ['0x200000', '0x1d2e00', '0x2000000', '0x102ab1', '0xd0e074eb', '0xcf8e8173', '0x61a19685']
+CEFDK region 0x00000..0x80000 unchanged: OK
+changed bytes: 2958692 in 12251 ranges (0x0080188..0x044635f)
+all changed bytes inside expected regions: OK
+post-bootstrap flash written: /home/hadmin/workspace/asustor-as-202te/local-runs/post-bootstrap-flash.bin
+RESULT: PASS
+
+  CEFDK region md5 unchanged (ca14e2b7211282672a9ff6cad0c11155)
+  MFH kernel/ramdisk + bootprop updated for the bootstrap (1912320/1059505 bytes, cksums ok)
+  update: PASS
+== board_sim: boot from flash state (expect: alpine) ==
+  autoscript: spi_flash rd 0x00170aae 0x00200000 0x001d2e00 | spi_flash rd 0x003438ae 0x02000000 0x00102ab1 | bootflash
+  bootprop cksums verified (kernel 0xd0e074eb, initramfs 0xcf8e8173)
+  bootstrap -> kexec -> Alpine: SSH OK
+  boot (alpine): PASS
+== board_sim: rollback (restore factory regions from the backup) ==
+  restored MFH (4 copies + bootprop + SHA) (0x80000 +0x800)
+  restored boot autoscript (0x80800 +0x800)
+  restored kernel region (0x170aae +0x27c730)
+  restored ramdisk region (0x3ed1de +0xc12278)
+  restored sysparam/bootprop block (0xb65f0 +0x110)
+  full flash md5 == factory (cd6b44232b43cbe78a68b49bb57b53ca); CEFDK region untouched
+  rollback: PASS
+== board_sim: boot from flash state (expect: factory) ==
+  autoscript: spi_flash rd 0x00170aae 0x00200000 0x0027c730 | spi_flash rd 0x003ed1de 0x02000000 0x00c12278 | bootflash
+  bootprop cksums verified (kernel 0xea0bea54, initramfs 0x84d2a85d)
+  factory kernel + initramfs booted in QEMU (rollback validated)
+  boot (factory): PASS
+RESULT: PASS (full procedure: update -> boot(alpine) -> rollback -> boot(factory))
