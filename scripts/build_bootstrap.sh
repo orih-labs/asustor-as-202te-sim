@@ -34,9 +34,12 @@ else
     echo "ERROR: patch does not apply cleanly to $SRC" >&2
     exit 1
 fi
-# Old kernel only knows compiler-gcc3.h/gcc4.h; alias gcc14 to gcc4.
-if [ ! -e "$SRC/include/linux/compiler-gcc14.h" ]; then
-    cp "$SRC/include/linux/compiler-gcc4.h" "$SRC/include/linux/compiler-gcc14.h"
+# Old kernel only knows compiler-gcc3.h/gcc4.h; alias the host gcc major
+# version (13, 14, ...) to the gcc4 compatibility header.
+GCC_MAJOR="$(gcc -dumpversion | cut -d. -f1)"
+if [ ! -e "$SRC/include/linux/compiler-gcc${GCC_MAJOR}.h" ]; then
+    cp "$SRC/include/linux/compiler-gcc4.h" \
+        "$SRC/include/linux/compiler-gcc${GCC_MAJOR}.h"
 fi
 
 echo "== configuring kernel =="

@@ -109,6 +109,10 @@ jobs:
         run: |
           scripts/build_ce_drivers.sh --test
 
+      - name: QEMU bind test (CE drivers on QEMU PCI devices + GPIO sysfs)
+        run: |
+          scripts/test_ce_bind_qemu.sh
+
       - name: upload CE driver modules (production + QEMU-test)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -181,3 +185,46 @@ jobs:
             out/alpine-usb/kernel-version.txt
             out/alpine-usb/README.txt
           if-no-files-found: error
+
+  qemu-tests:
+    name: QEMU boot tests (bootstrap, dump/shell, Alpine 3.25.1, SSH)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: toolchain + image tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y \
+            gcc-multilib libc6-dev-i386 make bison flex bc libssl-dev libelf-dev \
+            parted e2fsprogs kmod cpio gzip xz-utils openssl fakeroot \
+            squashfs-tools openssh-client
+          scripts/install_qemu_system.sh
+          scripts/install_tooling.sh
+
+      - name: build CE driver modules
+        run: scripts/build_ce_drivers.sh
+
+      - name: build buzzctrl
+        run: scripts/build_buzzctrl.sh
+
+      - name: build stage-1 bootstrap kernel + initramfs
+        run: scripts/build_bootstrap.sh
+
+      - name: QEMU test - bootstrap dumpflash/shell modes (output asserted)
+        run: scripts/test_bootstrap_dump.sh
+
+      - name: QEMU test - bootstrap -> kexec -> Alpine 3.25.1 userspace (output asserted)
+        run: scripts/test_alpine_l3.sh
+
+      - name: build Alpine USB image (CE modules + fan/RTC)
+        env:
+          CE_MODULES: "1"
+        run: scripts/build_alpine_usb.sh
+
+      - name: QEMU test - Alpine USB boot + OpenRC + DHCP + SSH (output asserted)
+        run: scripts/test_alpine_usb_qemu.sh
