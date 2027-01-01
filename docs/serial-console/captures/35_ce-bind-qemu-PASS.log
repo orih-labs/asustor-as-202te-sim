@@ -1,0 +1,29 @@
+== fetching the Alpine 7.3.11 kernel (matches the module vermagic) ==
+<stdin>:4: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+== assembling test initramfs (bind test) ==
+<stdin>:4: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+<stdin>:5: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+== booting with pcnet + e1000 + rtl8139 attached ==
+[    0.230225] NMI watchdog: Perf NMI watchdog permanently disabled
+___BIND-TEST-BEGIN___
+[    1.184885] intelce_gpio 0000:00:02.0: CE5300 GPIO controller: 4 banks x 32 gpios
+___GPIO-BOUND___
+[    1.196932] intelce_wdt 0000:00:03.0: Intel CE watchdog registered (heartbeat=30s, 62.5MHz clock)
+___WDT-BOUND___
+[    1.215784] spi spi1.0: SPI IO unit disabled by BIOS - bypassing setup
+[    1.216459] ce5xx_sflash 0000:00:04.0: CE53xx serial-flash controller: csr @[mem 0xfeba0000-0xfebbffff], legacy mode
+___SFLASH-BOUND___
+gpio dynamic base: 608 (exporting gpio 608)
+___GPIO-EXPORT-OK___
+___GPIO-DIR-OUT-OK___
+___GPIO-SET-OK___
+== watchdog device ==
+crw-------    1 0        0          10, 130 Jan  1 17:17 [1;35m/dev/watchdog[m
+crw-------    1 0        0         249,   0 Jan  1 17:17 [1;35m/dev/watchdog0[m
+== spi devices ==
+[1;36mspi1.0[m
+[    1.184885] intelce_gpio 0000:00:02.0: CE5300 GPIO controller: 4 banks x 32 gpios
+[    1.196932] intelce_wdt 0000:00:03.0: Intel CE watchdog registered (heartbeat=30s, 62.5MHz clock)
+[    1.216459] ce5xx_sflash 0000:00:04.0: CE53xx serial-flash controller: csr @[mem 0xfeba0000-0xfebbffff], legacy mode
+___BIND-TEST-END___
+RESULT: PASS (CE drivers bound to QEMU PCI devices; GPIO MMIO exercised via sysfs)

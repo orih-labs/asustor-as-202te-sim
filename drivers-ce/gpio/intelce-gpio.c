@@ -170,6 +170,13 @@ static void intelce_gpio_remove(struct pci_dev *pdev)
 
 static const struct pci_device_id intelce_gpio_pci_ids[] = {
 	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, PCI_DEVICE_ID_INTEL_CE_GPIO) },
+#ifdef CE_QEMU_TEST
+	/* Offline-bind test entry: binds to QEMU's -device e1000 (MMIO
+	 * BAR0) so the probe/register path is exercised without the CE53xx
+	 * hardware. Test builds only - production builds do not carry this
+	 * entry. */
+	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, 0x100e) },
+#endif
 	{ }
 };
 MODULE_DEVICE_TABLE(pci, intelce_gpio_pci_ids);

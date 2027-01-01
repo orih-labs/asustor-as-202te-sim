@@ -179,6 +179,11 @@ static void intelce_wdt_remove(struct pci_dev *pdev)
 
 static const struct pci_device_id intelce_wdt_pci_ids[] = {
 	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, PCI_DEVICE_ID_INTELCE_WDT) },
+#ifdef CE_QEMU_TEST
+	/* Offline-bind test entry: binds to QEMU's -device i82559er (MMIO
+	 * BAR0, e1000-family model). Test builds only. */
+	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, 0x1209) },
+#endif
 	{ }
 };
 MODULE_DEVICE_TABLE(pci, intelce_wdt_pci_ids);

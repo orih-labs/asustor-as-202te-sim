@@ -255,6 +255,11 @@ static void ce5xx_sflash_remove(struct pci_dev *pdev)
 
 static const struct pci_device_id ce5xx_sflash_pci_ids[] = {
 	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, PCI_DEVICE_ID_INTEL_CE_SFLASH) },
+#ifdef CE_QEMU_TEST
+	/* Offline-bind test entry: binds to QEMU's -device e1000e (MMIO
+	 * BAR0). Test builds only. */
+	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, 0x10d3) },
+#endif
 	{ }
 };
 MODULE_DEVICE_TABLE(pci, ce5xx_sflash_pci_ids);

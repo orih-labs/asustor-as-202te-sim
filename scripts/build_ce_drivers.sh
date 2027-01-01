@@ -103,6 +103,26 @@ cp "$ROOT"/drivers-ce/spi/ce5xx-sflash.c "$ROOT"/drivers-ce/spi/Kbuild \
 make -C "$KDIR" M="$BUILD" modules
 cp "$BUILD"/*.ko "$OUT"/
 
+# Optional QEMU-test build: same sources with CE_QEMU_TEST, which adds
+# QEMU-device PCI IDs (pcnet/e1000/rtl8139) to the ID tables so the
+# probe/bind path can be exercised offline. NOT for production use.
+BUILD_TEST="$WORK/build-test"
+rm -rf "$BUILD_TEST"; mkdir -p "$BUILD_TEST"
+OUT_TEST="$ROOT/out/ce-drivers-test"
+mkdir -p "$OUT_TEST"
+for pair in \
+    "gpio:intelce_gpio" \
+    "watchdog:intelce_wdt" \
+    "spi:ce5xx_sflash"; do
+    d="${pair%%:*}"; m="${pair##*:}"
+    rm -f "$BUILD_TEST"/*.o "$BUILD_TEST"/*.ko
+    cp "$ROOT/drivers-ce/$d/"*.c "$ROOT/drivers-ce/$d/Kbuild" "$BUILD_TEST"/ 2>/dev/null
+    make -C "$KDIR" M="$BUILD_TEST" modules \
+        KCFLAGS="-DCE_QEMU_TEST" >/dev/null 2>&1 \
+        && cp "$BUILD_TEST/$m.ko" "$OUT_TEST"/ \
+        || echo "WARN: qemu-test build failed for $m"
+done
+
 echo "== artifacts =="
 ls -la "$OUT"
 for m in "$OUT"/*.ko; do
