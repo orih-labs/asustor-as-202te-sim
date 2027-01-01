@@ -41,14 +41,25 @@ consistent split:
   linked at `0x7d0000`, helpers ~0x68000 above its end) and correspondingly
   below copy B's base.
 
-Conclusion: stage-1 loads **more than one segment into RAM** — the shell
-(copy A at `0x7d0000`) plus a service/library segment (very likely the
-`bl_params` MFH entry, which contains RedBoot `version 1.0023` content
-mixed with the second shell copy). The complete runtime image is therefore
-**not** statically present in any single flash region; it is assembled at
-load time. Definitive layout requires a runtime dump on hardware
-(`ord`/`dump -s` at the `shell>` prompt - read-only) — which is also the
-prerequisite for emulating the real shell binary in QEMU.
+## Runtime image reconstruction (SOLVED)
+
+The S1 loader (vma base **0xF0000**) has a segment load table at vma
+**0xFC88C** (file offset 0xC88C) of 16-byte records
+`{tag, dst_vma, src_flash, size}`, terminated by all-zero. The loader loop
+at vma 0xF00A0 copies each `src_flash..src+size` to `dst_vma`:
+
+| tag | dst_vma | src_flash | size | what (verified) |
+|---|---|---|---|---|
+| 5 | `0x0C0000` | `0x010000` | `0x30000` | helpers/libc: `strcmp`/`puts`/SPI transfer helpers (`0xE8517..0xEB139` calls resolve here) |
+| 6 | `0x800000` | `0x040000` | `0x3F000` | shell: commands table + `spi_flash` handler (`0x813EEF`) + strings (`0x82B2C1` = "spi_flash") |
+| 0 | — | — | — | terminator |
+
+S1 itself lives at vma `0xF0000` (file 0..0x10000; strings referenced as
+`0xFC68B` etc. confirm the base). `scripts/cefdk_runtime.py` reconstructs
+the runtime image from the dump and validates the mapping (all five
+checks OK, capture in docs). Earlier "runtime not in the flash" statement
+is corrected: the runtime image IS reconstructible offline from the
+verified dump using the S1 load table.
 
 ## `spi_flash` command interface (confirmed from code, both copies)
 

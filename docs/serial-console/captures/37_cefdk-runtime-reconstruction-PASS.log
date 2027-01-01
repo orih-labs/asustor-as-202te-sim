@@ -1,0 +1,9 @@
+s1       vma 0x00f0000 <- flash 0x000000 size 0x010000  (65536 bytes)
+helpers  vma 0x00c0000 <- flash 0x010000 size 0x030000  (196608 bytes)
+shell    vma 0x0800000 <- flash 0x040000 size 0x03f000  (258048 bytes)
+  check 0x0fc68b: OK - S1 string at base 0xF0000
+  check 0x813eef: OK - spi_flash handler in shell segment
+  check 0x82b2c1: OK - spi_flash name string in shell segment
+  check 0x0eb139: OK - helper function called by the shell handler
+  check 0x0fc88c: OK - load table itself (S1)
+RESULT: PASS (CEFDK runtime image reconstructed into /home/hadmin/workspace/asustor-as-202te/out/cefdk-runtime; 3 segments)
