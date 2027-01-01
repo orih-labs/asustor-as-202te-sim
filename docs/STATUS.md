@@ -98,6 +98,24 @@
   modules identified by RE: `msr`, `coretemp`, `lm63`, `rtc-ds1307`,
   `i2c-dev`, `regmap-i2c`, `btrfs` + `libblake2b`; rebuilt and revalidated
   in QEMU (`scripts/test_alpine_usb_qemu.sh` — **PASS**).
+- **ADM hardware-utility port map** documented in
+  `docs/ALPINE-HW-PORT.md`: the official ASUSTOR GPL kernel drop
+  (`asgpl`/`ADM3.0.0`, kernel 3.4.26 i686) was downloaded and inspected; the
+  CE-specific drivers exist **only** there (newer ADM 4.x/5.x drops are
+  x86_64 Atom and carry none of them). GPL sources copied into
+  `drivers-ce/` (i2c-pxa + ASUSTOR `i2c-pxa-pci` CE5300 fork, intelce-gpio,
+  ce5xx_spi_flash, intelce_wdt). Key findings:
+  - buzzer is a standard PC speaker (PIT `0x42/0x43` + gate `0x61`) —
+    Alpine has `PCSPKR=m`, works natively;
+  - fan (LM63 at i2c-2 `0x4c`) is driven by ADM through plain `/dev/i2c-*`
+    i2c-dev ioctls — only the I2C controller needs porting (mainline
+    `i2c-pxa-pci` matches PCI `0x2e68` but now requires DT; ASUSTOR's fork
+    does not and has the CE5300 `iwcr` workaround);
+  - LEDs/buttons go through the GPIO controller `8086:2e67` whose driver
+    source (`intelce-gpio.c`, 332 lines) is GPL-published;
+  - much of the ADM HAL ("Milstead" backend) is raw userspace port-I/O
+    (`ioperm` + `in/out`, CMOS scratch at `0x70/0x71`) — kernel-version
+    independent.
 - `docs/serial-console/` contains the decoded boot log, methodology, raw
   captures, and `NEXT-STEPS.md` with the read-only flash dump plan.
 - **Verified factory flash dump** obtained and layout confirmed
@@ -171,13 +189,12 @@
   build a production-ready Alpine USB image/system config (OpenRC, network,
   SSH, storage, persistence, remove bench credentials) and validate on real
   hardware after the flash dump.
-- Real hardware fan/RTC/LED/button support gaps in Alpine:
-  - `i2c-pxa-pci` (`8086:2e68`) is not enabled/present in the Alpine x86
-    kernel, so `lm63` fan control and `rtc-ds1307` RTC cannot bind yet (fan
-    safety must be validated on the board before unattended use).
-  - CE5300 GPIO (`8086:2e67`) and the out-of-tree `asleddrv`, `asbuzzer`,
-    `ce5xx-spi-flash` and `intelce_wdt` drivers are not in Alpine/mainline;
-    LEDs/buttons/buzzer/flash access need porting or userspace equivalents.
+- Real hardware fan/RTC/LED/button support gaps in Alpine now have a mapped
+  plan (`docs/ALPINE-HW-PORT.md`): the I2C controller + GPIO + watchdog +
+  SPI-flash drivers come from the official ASUSTOR GPL drop (copied to
+  `drivers-ce/`), the buzzer is a stock PC speaker (`pcspkr`), and the fan
+  is i2c-dev userspace. The I2C controller port is the first and safety
+  critical piece; LED->GPIO map extraction from `asleddrv.ko` remains.
 - Note: the rebuilt 3.4.26 kernel works direct in QEMU and as kexec stage 1,
   but hangs in QEMU if used itself as the kexec stage-2 target; the official
   ADM kernel and Alpine 7.3.9 kernel work as stage 2. See `docs/BOOTSTRAP.md`.

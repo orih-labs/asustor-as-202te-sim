@@ -124,6 +124,9 @@ as mine, so I decided to try it myself. What do I have to lose?
   shows the genuine first-boot setup wizard (`ADM_WEB_PORT=` to change,
   `ADM_WEB_PORTAL=1` to also bind `/usr/builtin`).
 - `scripts/test_adm_web_qemu.sh` — automated check of that stack.
+- `drivers-ce/` — GPL kernel drivers for the AS-202TE hardware (I2C, GPIO,
+  SPI flash, watchdog), copied from the official ASUSTOR GPL drop; see
+  `docs/ALPINE-HW-PORT.md`.
 - `scripts/test_bootstrap_dump.sh` — QEMU test of the stage-1
   `bootstrap=dumpflash` / `bootstrap=shell` modes (no MTD in QEMU; real dump
   path validated on hardware later).
