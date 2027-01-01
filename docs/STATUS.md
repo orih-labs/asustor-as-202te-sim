@@ -122,6 +122,25 @@
   Alpine 3.25.1 + SSH (`captures/25_...-PASS.log`). Chain closed offline:
   real dump -> verified layout -> real fwupdate custom update over factory
   layout -> post-flash payload boots and kexecs into Alpine.
+- **ADM web UI simulator** (`scripts/run_adm_web.sh`): the REAL ADM
+  lighttpd 1.4.29 + webman CGIs run inside the L2 sandbox (qemu-i386 +
+  proot) and are reachable from the host browser
+  (`http://127.0.0.1:8000/`, `ADM_WEB_PORT=` to change):
+  - `GET /index.cgi` -> the real first-boot redirect to `/initial/`;
+  - `GET /initial/index.cgi|init.page|init.js|resources/...` and
+    `/jslibs/ext-5.0.1/...` all render (ExtJS setup wizard HTML, theme CSS,
+    locale JS) against the seeded `/dev/shm` mocks — automated check in
+    `scripts/test_adm_web_qemu.sh` **PASS**
+    (`captures/27_adm-web-sim-PASS.log`);
+  - `sandbox.sh` gained `SIM_EXTRA_BINDS` ("host:guest" pairs) for binding
+    the extracted builtin tree;
+  - `ADM_WEB_PORTAL=1` additionally binds `extracted/builtin_root` at
+    `/usr/builtin` and sets `LD_LIBRARY_PATH=/usr/builtin/lib` for the
+    portal CGIs: `portal/index.cgi` loads and executes (verified by
+    rendering `init.page` through the register path); the full login page
+    needs `/usr/builtin/etc/login/login_template.conf`, which the ADM
+    runtime generates and the official `.img` does not contain —
+    documented follow-up, not needed for the first-boot wizard path.
 - **Recovery runbook** documented in `docs/RECOVERY-RUNBOOK.md`, built from
   the verified dump: CEFDK shell commands proven in the factory bootloader
   itself (`spi_flash rd/wr`, `ymodem`, `tftp`, `ip set`, `md5`/`sha`,

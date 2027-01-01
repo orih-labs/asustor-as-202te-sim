@@ -1,0 +1,10 @@
+curl: (7) Failed to connect to 127.0.0.1 port 8211 after 0 ms: Could not connect to server
+GET /index.cgi -> 200 OK
+GET /initial/index.cgi -> 200 OK
+GET /initial/init.page -> 200 OK
+GET /initial/init.js -> 200 OK
+GET /initial/resources/default/css/style.css -> 200 OK
+GET /initial/resources/default/images/favicon.ico -> 200 OK
+GET /jslibs/ext-5.0.1/ext-all.js -> 200 OK
+RESULT: PASS (real ADM lighttpd + first-boot webman CGIs in the L2 sandbox)
+  http://127.0.0.1:8211/  -> first-boot redirect to the setup wizard

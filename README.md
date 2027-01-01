@@ -119,6 +119,11 @@ as mine, so I decided to try it myself. What do I have to lose?
   and SSH port forwarding).
 - `scripts/test_alpine_usb_qemu.sh` — automated QEMU validation of the
   Alpine USB image (bootstrap -> kexec -> OpenRC -> DHCP -> SSH login).
+- `scripts/run_adm_web.sh` — runs the real ADM web stack (lighttpd 1.4.29 +
+  webman CGIs) inside the L2 sandbox; `http://127.0.0.1:8000/` in a browser
+  shows the genuine first-boot setup wizard (`ADM_WEB_PORT=` to change,
+  `ADM_WEB_PORTAL=1` to also bind `/usr/builtin`).
+- `scripts/test_adm_web_qemu.sh` — automated check of that stack.
 - `scripts/test_bootstrap_dump.sh` — QEMU test of the stage-1
   `bootstrap=dumpflash` / `bootstrap=shell` modes (no MTD in QEMU; real dump
   path validated on hardware later).

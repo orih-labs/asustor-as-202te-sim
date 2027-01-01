@@ -24,7 +24,12 @@ SEED="${SIM_SHM_SEED:-$SIM/seed/shm}"
 cp -a "$SEED"/. "$SHM"/
 chmod 444 "$SHM"/.nas.* 2>/dev/null || true; chmod 666 "$SHM"/HALINFO 2>/dev/null || true
 export LD_LIBRARY_PATH="$SIM/tools/proot/root/usr/lib/x86_64-linux-gnu"
+EXTRA=()
+for bind in ${SIM_EXTRA_BINDS:-}; do
+  case "$bind" in *:*) EXTRA+=(-b "$bind");; esac
+done
 "$SIM/tools/proot/root/usr/bin/proot" \
   -0 -r "$ROOT" -w / \
   -b "$SHM:/dev/shm" \
+  "${EXTRA[@]}" \
   /usr/bin/qemu-i386 "$@"
