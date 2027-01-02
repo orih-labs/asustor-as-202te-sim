@@ -45,9 +45,12 @@ for x in t.getmembers():
 PY
     [ -e vmlinuz-lts ] || cp boot/vmlinuz-lts vmlinuz-lts
 fi
-USBCORE=$(find . -path "*${LTS_VER}-0-lts/*usbcore.ko.gz" | head -1)
-USBCOMMON=$(find . -path "*${LTS_VER}-0-lts/*usb-common.ko.gz" | head -1)
-[ -n "$USBCORE" ] && [ -n "$USBCOMMON" ] || {
+# Use exact paths: a `*usb-common.ko.gz` glob also matches the unrelated
+# drivers/media/usb/dvb-usb/dvb-usb-dibusb-common.ko.gz module.
+KMODDIR="lib/modules/${LTS_VER}-0-lts/kernel/drivers/usb"
+USBCORE="$KMODDIR/core/usbcore.ko.gz"
+USBCOMMON="$KMODDIR/common/usb-common.ko.gz"
+[ -f "$USBCORE" ] && [ -f "$USBCOMMON" ] || {
     echo "missing usbcore/usb-common modules in linux-lts apk" >&2; exit 1
 }
 
