@@ -90,7 +90,7 @@ jobs:
           wait "$server" 2>/dev/null || true
 
   ce-drivers:
-    name: CE i2c modules (build out-of-tree + QEMU load/unload on Alpine 7.3.11)
+    name: CE modules (build out-of-tree + QEMU load/bind/EHCI tests on Alpine 7.3.11)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -113,17 +113,22 @@ jobs:
         run: |
           scripts/build_ce_drivers.sh --test
 
-      - name: QEMU bind test (CE drivers on QEMU PCI devices + GPIO sysfs)
+      - name: QEMU bind test (CE drivers on QEMU PCI devices + GPIO sysfs + PWM)
         run: |
           scripts/test_ce_bind_qemu.sh
 
-      - name: upload CE driver modules (production + QEMU-test)
+      - name: QEMU EHCI test (CE5300-patched ehci-hcd/ehci-pci load, bind, unload)
+        run: |
+          scripts/test_ce_ehci_qemu.sh
+
+      - name: upload CE modules (production + QEMU-test + patched EHCI)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ce-drivers
           path: |
             out/ce-drivers/*.ko
             out/ce-drivers-test/*.ko
+            out/ce-ehci/*.ko
           if-no-files-found: error
 
   buzzctrl:

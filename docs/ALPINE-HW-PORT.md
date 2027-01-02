@@ -1,13 +1,14 @@
 # Alpine hardware port map for the AS-202TE utilities
 
-Goal: fan control, RTC, buzzer, LEDs, buttons, watchdog and SPI-flash access
-under the maintained Alpine 3.25 kernel (`linux-lts` 7.3.9, x86), replacing the
-proprietary ADM 3.5.9 userspace (`nasmand`/`emboardmand`) with standard tools
-plus a small set of ported GPL drivers.
+Goal: fan control, RTC, buzzer, LEDs, buttons, watchdog, PWM and SPI-flash
+access under the maintained Alpine 3.25 kernel (`linux-lts` 7.3.11, x86),
+replacing the proprietary ADM 3.5.9 userspace (`nasmand`/`emboardmand`) with
+standard tools plus a small set of ported GPL drivers.
 
 Investigated 2027-01-01. Every claim below was verified against the official
 ASUSTOR GPL kernel drop or against the ADM 3.5.9.RWM1 binaries extracted from
-the official `.img`.
+the official `.img`, except the explicitly marked openHC-derived PWM/EHCI
+items (section 1).
 
 ## 1. Source provenance
 
@@ -40,6 +41,18 @@ the file headers; paths relative to the drop root `linux-3.4.26/`):
 | `drivers-ce/spi/ce5xx_spi_flash.c` + `.h` | `drivers/spi/ce5xx_spi_flash.c/.h` |
 | `drivers-ce/watchdog/intelce_wdt.c` | `drivers/watchdog/intelce_wdt.c` |
 
+Two CE5300 pieces are not in the ASUSTOR drop and come from openHC
+(Joseph Telaak, GPL-2.0, https://github.com/The1TrueJoe/openHC):
+
+| In-repo file | openHC source |
+|---|---|
+| `drivers-ce/pwm/pwm-ce5300.c` | `board/ea/common/kernel/drivers/pwm/pwm-ce5300.c` (PWM map from `PWM-CE5300-REGMAP.md`) |
+| `drivers-ce/ehci/openHC-0014-ehci-ce5300-*.patch` | upstream LKML series "Skip SBRN and port-wake reads on Intel CE5300" / "Set has_hostpc for TDI EHCI" |
+
+The EHCI patches are applied to the Linux `v7.3.11` `drivers/usb/host/` files
+at build time; `bootstrap/patches/kbl-ce5300-ehci.patch` is the corresponding
+port of the same fixes to the 3.4.26 stage-1 kernel.
+
 Key constants found in `arch/x86/include/asm/pci.h` of the drop:
 
 ```
@@ -55,13 +68,19 @@ aports `v3.25.1`, the arch of the CE5315 is x86_32):
 ```
 CONFIG_SENSORS_LM63=m      (fan controller driver)
 CONFIG_RTC_DRV_DS1307=m    (RTC driver)
+CONFIG_PWM=y               (PWM core; driver itself missing)
+CONFIG_USB_EHCI_HCD=m      (stock driver lacks the CE5300 quirks)
+CONFIG_USB_EHCI_PCI=m
 CONFIG_INPUT_PCSPKR=m      (PC speaker beep input device)
 CONFIG_SND_PCSP=m          (PC speaker as sound device)
 ```
 
-Missing and to be built out-of-tree: `CONFIG_I2C_PXA` and
-`CONFIG_I2C_PXA_PCI` (the I2C controller that carries both the LM63 and the
-DS1307). Everything else is userspace.
+Missing and built out-of-tree by `scripts/build_ce_drivers.sh`:
+`CONFIG_I2C_PXA`/`CONFIG_I2C_PXA_PCI` (the I2C controller that carries both
+the LM63 and the DS1307), the CE53xx GPIO/watchdog/SPI-flash/PWM drivers, and
+the CE5300-patched `ehci-hcd`/`ehci-pci` pair (stock modules report `USB 0.0
+started` because PCI config `0x60` shadows BAR3 on this core). Everything
+else is userspace.
 
 ## 3. Per-utility findings
 
@@ -137,6 +156,10 @@ Fan-safety note: the LM63 has its own automatic modes; verify on hardware
 what state the fan is in between CEFDK handoff and driver bind before running
 the board unattended.
 
+The CE5300 PWM controller `01:0b.6` (`8086:089f`) is available as an
+additional pwmchip fallback/manual hardware-check path; see 3.9. The LM63
+remains the primary fan path.
+
 ### 3.3 LEDs — GPIO controller driver available as GPL source
 
 - ADM: `asleddrv.ko` (loaded at boot, exposes `/proc/asled`; LED state machine
@@ -188,6 +211,55 @@ write-intent bitmaps).
 `coretemp` (MSR `0x19c`) works already; the LM63 remote-diode channel gives a
 second temperature source once the I2C bus is up.
 
+### 3.9 PWM — CE5300 4-channel PWM controller (openHC register map)
+
+- PCI function `8086:089f` at `01:0b.6`, BAR0 256 bytes, four channels at
+  stride `0x20`. Per channel: `+0x00 CTRL` (`0x6000` = run, `0` = stop),
+  `+0x04 DUTY` (`duty_ns * 27 MHz / 1e9`, bit 17 = 100 % full-on),
+  `+0x08 PERIOD` (`period_ns * 27 MHz / 1e9`), 27 MHz tick clock. The map was
+  reverse-engineered by openHC on the stock 3.12 kernel (Control4 EA1).
+- `drivers-ce/pwm/pwm-ce5300.c` is the openHC driver ported to the 7.3.11
+  `pwmchip` API (`devm_pwmchip_alloc`/`pwm_ops.apply/get_state`,
+  `CONFIG_PWM=y` in Alpine). It binds `8086:089f` and registers a 4-channel
+  `pwmchip`. `scripts/build_ce_drivers.sh` builds it (plus a `CE_QEMU_TEST`
+  variant that binds a QEMU device and registers `pwmchip0`); QEMU load/unload
+  and bind tests pass.
+- AS-202TE caveat: openHC's fan = channel 2 result is EA1-specific and
+  **unverified on AS-202TE**, and the AS-202TE fan is controlled by the LM63
+  over I2C. The CE image loads `pwm-ce5300` so the pwmchip is visible for
+  inspection, but nothing writes PWM channels automatically. Use it only as
+  a manual hardware-check/fallback path with thermal monitoring, after
+  confirming the channel mapping on the board. Do not read back
+  `pwmchip*/pwm*` as a fan-state indicator until validated.
+
+### 3.10 USB EHCI — CE5300 TDI core quirks (openHC 0014 + bootstrap patch)
+
+- The three CE5300 EHCI controllers are `192e:0101` (TDI), revision >= 6, at
+  `01:0d.0/.1/.2`. Their PCI config `0x60` bytes shadow BAR3 instead of
+  holding EHCI SBRN/port-wake, so stock `ehci-pci` reads SBRN = 0 and reports
+  `USB 0.0 started` (visible in the vendor 3.5.9 boot log); `ehci_shutdown()`
+  then skips halting the controller too. Host mode lives in `USBMODE_EX`, not
+  `USBMODE`, so `has_hostpc` is required to program it and `tdi_in_host_mode()`
+  must read `USBMODE_EX`.
+- `drivers-ce/ehci/openHC-0014-ehci-ce5300-1-skip-sbrn-port-wake.patch` and
+  `...-2-hostpc.patch` (Joseph Telaak, LKML Oct 2026) are applied by
+  `scripts/build_ce_drivers.sh` to Linux `v7.3.11` `drivers/usb/host/` and
+  built out-of-tree as a pair (`ehci-hcd.ko` + `ehci-pci.ko`) against the
+  Alpine `7.3.11-0-lts` headers. Both modules must always be deployed together
+  because the added `has_usbmode_ex` bit changes the `ehci_hcd` struct and
+  thus the `ehci_handshake`/`ehci_reset` symbol CRCs.
+- `CE_MODULES=1 scripts/build_alpine_usb.sh` overwrites the stock
+  `ehci-hcd.ko`/`ehci-pci.ko` in the initramfs/rootfs module tree with these
+  builds, so USB boot has the fix even before `switch_root`.
+  `scripts/test_ce_ehci_qemu.sh` loads them with QEMU `-device usb-ehci`,
+  asserts `USB 2.0 started` (not `USB 0.0`), and unloads cleanly. The TDI
+  `192e:0101` quirk itself still needs validation on the real AS-202TE.
+- Stage-1 bootstrap (3.4.26 kbl) already had `CONFIG_GEN3_USB=y` setting
+  `has_hostpc`, but still read `0x60`/`0x62` and read host mode from
+  `USBMODE`. `bootstrap/patches/kbl-ce5300-ehci.patch` adds the same skip and
+  `USBMODE_EX` readback; `scripts/build_bootstrap.sh` applies it automatically
+  and the QEMU bootstrap/USB tests pass.
+
 ## 4. ADM userspace hardware-access pattern (for reference)
 
 The proprietary HAL for this platform ("Intel Milstead",
@@ -228,3 +300,13 @@ pure userspace on day one.
    memory-window (BAR1) fast path is not implemented - CSR reads only.
 6. Replace `asleddrv` interface with a small daemon if ADM-style LED states
    are wanted; extract the LED->GPIO map from `asleddrv.ko` by RE.
+   **Map extracted** (`docs/ASLED-MAP.md`, `tools/asled/asled-led.sh`).
+7. CE5300 PWM port + CE5300 EHCI quirks. **DONE, QEMU-validated**:
+   `drivers-ce/pwm/` (openHC port, 4-channel pwmchip, loaded read-only in the
+   CE image), `drivers-ce/ehci/` (openHC 0014 pair, replaces stock modules in
+   the CE image), `bootstrap/patches/kbl-ce5300-ehci.patch` for stage-1.
+   AS-202TE fan channel mapping and the real TDI quirk remain hardware checks
+   (see 3.9/3.10).
+8. Real-hardware validation on the AS-202TE (fan/LM63, RTC, PWM channel map,
+   LEDs/buttons, watchdog, SPI flash, USB EHCI boot/kexec), gated by the
+   flash recovery rehearsal in `docs/RECOVERY-RUNBOOK.md`.

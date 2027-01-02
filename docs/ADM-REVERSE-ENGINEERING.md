@@ -198,19 +198,19 @@ This is the most useful part for replacing ADM with a modern kernel.
 | CPU | Intel Atom CE5310 @ 1.20 GHz (4 logical CPUs; Evansport/CE5300 family) | 3.4.26 kernel | modern kernel boots in QEMU; real hardware pending |
 | SATA | 2-port AHCI at `0000:00:0e.0` (3 Gbps) | mainline `ahci` | `ahci`/`libahci`/`libata` present in image; class alias matches |
 | Ethernet | Intel CE5300 GBE `8086:2e6e` at `01:0c.0` | patched `e1000` ("Real Phy Mode") | mainline `e1000` supports `2E6E`; module present |
-| USB 2.0 | 3x CE5300 EHCI `01:0d.0/.1/.2` | mainline `ehci_hcd` | `ehci-hcd`/`ehci-pci` present |
+| USB 2.0 | 3x CE5300 EHCI `01:0d.0/.1/.2` | mainline `ehci_hcd` | CE image replaces stock `ehci-hcd`/`ehci-pci` with CE5300-patched builds (openHC 0014); QEMU-validated, hardware pending |
 | USB 3.0 | Etron xHCI `1b6f:7023` (EJ168) / `1b6f:7052` (EJ188) at `03:00.0` | vendor `etxhci-hcd` | `xhci-pci` class alias `0c0330` matches; real-hardware quirks TBD |
 | USB storage | EHCI/xHCI + `usb-storage`/`uas` | mainline + vendor `etuas` | modules present |
-| SPI NOR | Spansion `S25FL129P1` 16 MiB at `01:17.0` | vendor `ce5xx-spi-flash` + `m25p80` | not in mainline/Alpine; only needed for flash access, not USB boot |
-| I2C | 4x PXA I2C adapters `8086:2e68` | `i2c-pxa-pci` (`i2c-0..3`) | driver not enabled/present in Alpine x86 config |
-| RTC | `ds1307` at I2C bus 3 addr `0x68` | `rtc-ds1307` | module present, but needs I2C controller first |
-| Fan | LM63 at I2C bus 2 addr `0x4c` | `libnhal` `Lm63_*` via `/dev/i2c-2` | module present, but needs I2C controller first |
+| SPI NOR | Spansion `S25FL129P1` 16 MiB at `01:17.0` | vendor `ce5xx-spi-flash` + `m25p80` | out-of-tree `ce5xx_sflash` ported (QEMU-validated); only needed for Linux flash access, not USB boot |
+| I2C | 4x PXA I2C adapters `8086:2e68` | `i2c-pxa-pci` (`i2c-0..3`) | out-of-tree `i2c-pxa` + `i2c-pxa-pci` ports (QEMU-validated); hardware bus numbering pending |
+| RTC | `ds1307` at I2C bus 3 addr `0x68` | `rtc-ds1307` | module present; CE image instantiates it once I2C is up |
+| Fan | LM63 at I2C bus 2 addr `0x4c` | `libnhal` `Lm63_*` via `/dev/i2c-2` | module present; CE image instantiates it + conservative fan loop once I2C is up |
 | CPU temp | MSR `0x19c` (`IA32_THERM_STATUS`) | `libce5300drv` `/dev/msr0..3` | `msr`/`coretemp` modules added to image; works without board I2C |
-| PWM | CE5300 PWM controller `01:0b.6` | `libce5300drv` `/dev/mem` | not in mainline; fan control gap if LM63 unavailable |
-| GPIO | CE5300 GPIO `8086:2e67` BAR0, 4 banks x 32 | vendor `intelce_gpio` + `libce5300drv` `/dev/mem` | not in mainline/Alpine; needed for LEDs/buttons |
-| LEDs | `/proc/asled`, CE5300 GPIO | vendor `asleddrv` module + `libnhal` | needs port/reimplementation |
-| Buzzer | `/proc/asbuzzer` | vendor `asbuzzer`/CE GPIO path | needs port/reimplementation |
-| Watchdog | CE5300 watchdog | vendor `intelce_wdt` | not required for basic Alpine boot |
+| PWM | CE5300 PWM controller `01:0b.6` (`8086:089f`) | `libce5300drv` `/dev/mem` | openHC-based 4-channel `pwm-ce5300` port (QEMU-validated); AS-202TE fan channel unverified, loaded read-only |
+| GPIO | CE5300 GPIO `8086:2e67` BAR0, 4 banks x 32 | vendor `intelce_gpio` + `libce5300drv` `/dev/mem` | out-of-tree `intelce_gpio` port (QEMU-validated); LED/button hardware pending |
+| LEDs | `/proc/asled`, CE5300 GPIO | vendor `asleddrv` module + `libnhal` | `asleddrv.ko` RE'd (`docs/ASLED-MAP.md`); `tools/asled/asled-led.sh` over GPIO |
+| Buzzer | `/proc/asbuzzer` | vendor `asbuzzer`/CE GPIO path | standard PC speaker; `pcspkr` + `buzzctrl` (built, QEMU/boot path untested on real speaker) |
+| Watchdog | CE5300 watchdog | vendor `intelce_wdt` | out-of-tree `intelce_wdt` port (QEMU-validated); optional |
 | HDMI/video | CE5300 display/SMD/GDL in Media mode | proprietary `ismd*`, `gdl_server`, `galcore`, `pvrsrvkm` | out of scope for Alpine NAS; separate kernel port |
 
 ### 2.2 SATA / AHCI
@@ -238,7 +238,12 @@ This is the most useful part for replacing ADM with a modern kernel.
 ### 2.4 USB controllers
 
 - CE5300 provides three EHCI controllers at `0000:01:0d.0`, `.1`, `.2`
-  (boot log: `ehci_hcd 0000:01:0d.*`).
+  (boot log: `ehci_hcd 0000:01:0d.*`). They are TDI `192e:0101` rev >= 6
+  cores whose PCI config `0x60` bytes shadow BAR3; the vendor boot log shows
+  `USB 0.0 started` for all three. The stock Alpine `ehci-pci` has the same
+  problem, so the CE image ships the openHC 0014-patched `ehci-hcd`/`ehci-pci`
+  pair (skip SBRN/port-wake reads, `has_hostpc` + `has_usbmode_ex`); the
+  stage-1 bootstrap carries the same fix.
 - Etron xHCI at `0000:03:00.0` is driven by ASUSTOR's `etxhci-hcd.ko`, a
   vendor fork of xHCI with embedded Etron EJ168/EJ188 init blobs
   (`etxhci-ej168v0.0660.c`, `etxhci-ej188v0.01.00.900.c`). The vendor driver
@@ -288,9 +293,11 @@ This is the most useful part for replacing ADM with a modern kernel.
     external sensor).
 - Alpine gap: `CONFIG_I2C_PXA`/`i2c-pxa-pci` is not enabled in the Alpine
   x86 kernel, and no `i2c-pxa-pci.ko` is shipped in the Alpine 3.25 modloop.
-  `lm63.ko`, `rtc-ds1307.ko` and `i2c-dev.ko` are available as modules, but
-  without the CE5300 I2C controller they cannot reach the chip. Fan control
-  is a safety-relevant hardware item to validate on real hardware.
+  `drivers-ce/i2c/` now carries buildable out-of-tree `i2c-pxa` +
+  `i2c-pxa-pci` ports (Linux 7.3.11 + openHC patches) built by
+  `scripts/build_ce_drivers.sh` and validated load/unload in QEMU; the CE
+  image embeds them and instantiates `lm63`/`ds1307` via sysfs. Real-hardware
+  I2C bus numbering and fan behavior remain safety-relevant checks.
 
 ### 2.7 GPIO, buttons, LEDs and buzzer
 
@@ -313,7 +320,8 @@ This is the most useful part for replacing ADM with a modern kernel.
   `/sys/class/pci_bus/0000:01/device/0000:01:0b.1/resource`, mmaps PCI BAR
   pages through `/dev/mem`, and manipulates the registers directly for
   `Intel_CE_Get_Gpio`/`Intel_CE_Set_Gpio`. The PWM controller is handled the
-  same way via `0000:01:0b.6` (`Intel_CE_Get_Pwm`/`Intel_CE_Set_Pwm`).
+  same way via `0000:01:0b.6` (`Intel_CE_Get_Pwm`/`Intel_CE_Set_Pwm`);
+  `drivers-ce/pwm/pwm-ce5300.c` instead exposes it as a standard pwmchip.
 - Buttons (`Hal_Button_Get_Status`, platform ID 2) read these CE5300 GPIOs:
 
   | Button ID | GPIO |
@@ -545,8 +553,10 @@ for simulation, or inspect live state from the ADM shell (e.g.
 - SATA AHCI (`ahci`/`libahci`/`libata`, generic class alias) -> internal
   data disks should be visible as `/dev/sd*`.
 - Intel CE5300 GBE (`8086:2e6e`) -> mainline `e1000` supports it.
-- USB EHCI (CE5300) and Etron xHCI (`1b6f:7023`/`7052`) -> `ehci-pci` and
-  `xhci-pci` class match; validate Etron quirks on hardware.
+- USB EHCI (CE5300) needs the openHC 0014 patches (shipped in the CE image
+  as patched `ehci-hcd`/`ehci-pci` modules; QEMU-validated, hardware
+  pending); Etron xHCI (`1b6f:7023`/`7052`) class-matches `xhci-pci`, validate
+  Etron quirks on hardware.
 - USB storage + UAS -> `usb-storage`, `uas`.
 - Standard mdadm RAID + ext4/btrfs/fat -> modules included in the validation
   image (`mdadm` package installed; ext4/vfat/btrfs + RAID modules).
@@ -555,19 +565,21 @@ for simulation, or inspect live state from the ADM shell (e.g.
 
 ### Needs porting / validation on real hardware
 
-- **I2C PXA controller (`8086:2e68`)**: Alpine x86 kernel config does not
-  include `i2c-pxa-pci`; without it, `lm63` (fan) and `rtc-ds1307` (RTC)
-  cannot bind. Porting/enabling `i2c-pxa-pci` from the 3.4.26 tree (or
-  openHC's CE5300 patches) is the main next kernel task for fan/RTC support.
-- **CE5300 GPIO (`8086:2e67`)**: no mainline driver in Alpine x86 config.
-  Needed for LEDs, buttons, possibly SATA/backplane controls; `asleddrv`,
-  `asbuzzer`, `intelce_wdt` are out-of-tree and would need porting or
-  userspace `/dev/mem` equivalents.
-- **Fan safety**: until LM63/I2C works, fan behavior under Alpine is not
-  controlled by software. Test only with thermal monitoring and be prepared
-  to power off; do not leave the NAS unattended with an unverified fan path.
-- **SPI NOR (`ce5xx-spi-flash`)**: not mainline; needed only for flash
-  dump/write from Linux (ADM path or external programmer).
+- **I2C PXA controller (`8086:2e68`)**: out-of-tree ports exist in
+  `drivers-ce/i2c/` and load in QEMU; hardware I2C bus numbering and the
+  CE5300 `iwcr` quirk behavior still need validation on the board.
+- **CE5300 GPIO (`8086:2e67`), watchdog, SPI flash, PWM**: out-of-tree ports
+  exist in `drivers-ce/` and load/unload or bind test devices in QEMU;
+  real-hardware paths (LEDs/buttons, watchdog, flash read-only probe, PWM
+  channel mapping) remain to be validated.
+- **Fan safety**: LM63 is the primary fan path through the ported I2C
+  controller and `asustor-fan` loop; the CE5300 PWM pwmchip is loaded but not
+  written automatically, and the AS-202TE fan channel is unverified. Because
+  no fan path has run on the real board yet, test with thermal monitoring and
+  be prepared to power off; do not leave the NAS unattended with an unverified
+  fan path.
+- **USB EHCI**: patched modules are embedded in the CE image and the stage-1
+  bootstrap; validate the TDI `192e:0101` quirk on the board.
 - **HDMI/SMD media stack**: proprietary; not part of the NAS OS target.
 
 ### Recommended read-only checks on the live ADM shell

@@ -1,6 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# build_ce_drivers.sh - build the CE5315 I2C modules (drivers-ce/i2c/) against
+# build_ce_drivers.sh - build the CE5315 out-of-tree modules (I2C, GPIO,
+# watchdog, SPI-NOR, PWM) and the CE5300-patched EHCI host modules against
 # the Alpine linux-lts kernel headers, out of tree, and validate them in QEMU.
 #
 #   scripts/build_ce_drivers.sh            # build only
@@ -16,6 +17,8 @@
 #         including a regenerated scripts/mod/devicetable-offsets.h compiled
 #         with -m32 (struct sizes must match the i386 kernel),
 #       * scripts/basic/fixdep (rebuilt if not a runnable host binary),
+#       * scripts/genksyms/genksyms (rebuilt as ELF64 so modules that export
+#         symbols still get modversions CRCs),
 #       * gcc plugins and BTF are disabled in the private header copy.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,6 +28,8 @@ ALPINE_PKG="https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86"
 KERNELORG="https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain"
 SRC="$ROOT/drivers-ce/i2c"
 OUT="$ROOT/out/ce-drivers"
+OUT_EHCI="$ROOT/out/ce-ehci"
+EHCI_PATCH_DIR="$ROOT/drivers-ce/ehci"
 DO_TEST=0
 [ "${1:-}" = "--test" ] && DO_TEST=1
 
@@ -60,8 +65,12 @@ if [ ! -x "$KDIR/scripts/basic/fixdep" ] || \
    ! readelf -h "$KDIR/scripts/basic/fixdep" 2>/dev/null | grep -q 'ELF64'; then
     need_tool_rebuild=1
 fi
+if [ ! -x "$KDIR/scripts/genksyms/genksyms" ] || \
+   ! readelf -h "$KDIR/scripts/genksyms/genksyms" 2>/dev/null | grep -q 'ELF64'; then
+    need_tool_rebuild=1
+fi
 if [ "$need_tool_rebuild" = 1 ]; then
-    echo "== rebuilding host tools (modpost/fixdev) as ELF64 =="
+    echo "== rebuilding host tools (modpost/fixdev/genksyms) as ELF64 =="
     [ -e "$KDIR/scripts/mod/devicetable-offsets.c" ] || \
         curl -fsSL -o "$KDIR/scripts/mod/devicetable-offsets.c" \
             "$KERNELORG/scripts/mod/devicetable-offsets.c?h=v${LTS_VER}"
@@ -83,6 +92,11 @@ if [ "$need_tool_rebuild" = 1 ]; then
     gcc -O2 -I"$KDIR/scripts/basic" -I"$KDIR/scripts/include" \
         -I"$KDIR/include" -o "$KDIR/scripts/basic/fixdep" \
         "$KDIR/scripts/basic/fixdep.c" 2>/dev/null || true
+    # genksyms is needed for modules that export symbols (CONFIG_MODVERSIONS).
+    G="$KDIR/scripts/genksyms"
+    gcc -O2 -std=gnu11 -I"$G" -I"$KDIR/scripts/include" \
+        "$G/genksyms.c" "$G/parse.tab.c" "$G/lex.lex.c" \
+        -o "$G/genksyms"
 fi
 
 echo "== building modules =="
@@ -94,10 +108,11 @@ rm -rf "$BUILD"; mkdir -p "$BUILD"
 cp "$ROOT"/drivers-ce/gpio/intelce-gpio.c \
    "$ROOT"/drivers-ce/watchdog/intelce-wdt.c \
    "$ROOT"/drivers-ce/spi/ce5xx-sflash.c \
+   "$ROOT"/drivers-ce/pwm/pwm-ce5300.c \
    "$SRC"/i2c-pxa.c "$SRC"/i2c-pxa-pci.c \
    "$BUILD"/
 cat > "$BUILD/Kbuild" <<'KBLD'
-obj-m += i2c-pxa.o i2c-pxa-pci.o intelce_gpio.o intelce_wdt.o ce5xx_sflash.o
+obj-m += i2c-pxa.o i2c-pxa-pci.o intelce_gpio.o intelce_wdt.o ce5xx_sflash.o pwm-ce5300.o
 intelce_gpio-y  := intelce-gpio.o
 intelce_wdt-y   := intelce-wdt.o
 ce5xx_sflash-y  := ce5xx-sflash.o
@@ -116,7 +131,8 @@ mkdir -p "$OUT_TEST"
 for pair in \
     "gpio:intelce_gpio" \
     "watchdog:intelce_wdt" \
-    "spi:ce5xx_sflash"; do
+    "spi:ce5xx_sflash" \
+    "pwm:pwm-ce5300"; do
     d="${pair%%:*}"; m="${pair##*:}"
     rm -rf "$BUILD_TEST"; mkdir -p "$BUILD_TEST"
     cp "$ROOT/drivers-ce/$d/"*.c "$ROOT/drivers-ce/$d/Kbuild" "$BUILD_TEST"/ 2>/dev/null
@@ -126,13 +142,51 @@ for pair in \
         || echo "WARN: qemu-test build failed for $m"
 done
 
+echo "== building CE5300-patched EHCI modules =="
+# The CE5300's three EHCI cores (TDI 192e:0101, rev >= 6) need openHC's
+# quirk set (skip SBRN/port-wake reads that shadow a BAR; has_hostpc +
+# has_usbmode_ex) or ehci_setup() times out and USB is dead on the modern
+# kernel. Alpine ships ehci-hcd/ehci-pci as modules, so we build patched
+# replacements out of tree against the same kernel headers and the CE-mode
+# image overwrites the stock .ko files with these.
+EHCI_CACHE="$WORK/ehci-src/drivers/usb/host"
+EHCI_FILES="ehci-hcd.c ehci.h ehci-dbg.c ehci-timer.c ehci-hub.c ehci-mem.c \
+ehci-q.c ehci-sched.c ehci-sysfs.c ehci-sh.c ehci-ps3.c ehci-ppc-of.c \
+ehci-xilinx-of.c ehci-grlib.c pci-quirks.h ehci-pci.c"
+if [ ! -f "$EHCI_CACHE/ehci-pci.c" ]; then
+    echo "== fetching Linux v${LTS_VER} EHCI sources =="
+    mkdir -p "$EHCI_CACHE"
+    for f in $EHCI_FILES; do
+        curl -fsSL -o "$EHCI_CACHE/$f" \
+            "$KERNELORG/drivers/usb/host/$f?h=v${LTS_VER}"
+    done
+fi
+EHCI_BUILD="$WORK/ehci-build"
+rm -rf "$EHCI_BUILD"
+mkdir -p "$EHCI_BUILD/drivers/usb/host"
+cp "$EHCI_CACHE"/* "$EHCI_BUILD/drivers/usb/host/"
+for p in "$EHCI_PATCH_DIR"/openHC-*.patch; do
+    patch --batch --forward -d "$EHCI_BUILD" -p1 < "$p"
+done
+cat > "$EHCI_BUILD/drivers/usb/host/Makefile" <<'EMK'
+obj-m += ehci-hcd.o ehci-pci.o
+EMK
+make -C "$KDIR" M="$EHCI_BUILD/drivers/usb/host" modules
+mkdir -p "$OUT_EHCI"
+rm -f "$OUT_EHCI"/*.ko
+cp "$EHCI_BUILD/drivers/usb/host/ehci-hcd.ko" \
+   "$EHCI_BUILD/drivers/usb/host/ehci-pci.ko" "$OUT_EHCI"/
+
 echo "== artifacts =="
-ls -la "$OUT"
-for m in "$OUT"/*.ko; do
-    vermagic=$(strings -a "$m" | grep -m1 '^7\.' || true)
+ls -la "$OUT" "$OUT_EHCI"
+for m in "$OUT"/*.ko "$OUT_EHCI"/*.ko; do
+    if command -v modinfo >/dev/null 2>&1; then
+        vermagic=$(modinfo -F vermagic "$m" 2>/dev/null || true)
+    else
+        vermagic=$(strings -a "$m" | grep -m1 '^7\.' || true)
+    fi
     echo "  $(basename "$m"): ${vermagic}"
 done
-modinfo -F vermagic "$OUT/i2c-pxa.ko" 2>/dev/null || true
 
 if [ "$DO_TEST" = 1 ]; then
     echo "== QEMU load/unload test =="

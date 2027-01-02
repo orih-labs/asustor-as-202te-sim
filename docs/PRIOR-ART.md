@@ -64,8 +64,13 @@ https://telaak.dev/openHC/ (repo: https://github.com/The1TrueJoe/openHC)
   is identical to our `append_script()`.  Their warning about re-signing
   after edits (CEFDK checks the hash before serial init) is now enforced in
   `mfhtool.py` selftests and `board_sim.py` after update/rollback.  Their
-  `pwm-ce5300.c` (PWM `8086:089f`) and EHCI CE5300 quirk remain candidate
-  ports; also `flasher/` Rust modules show a no-serial MFH editing design.
+  `pwm-ce5300.c` (PWM `8086:089f`) was ported to the 7.3.11 pwmchip API in
+  `drivers-ce/pwm/` and their EHCI CE5300 quirk series (0014: skip SBRN/
+  port-wake config reads, `has_hostpc` + `has_usbmode_ex`) is carried in
+  `drivers-ce/ehci/` for the patched Alpine EHCI modules and in
+  `bootstrap/patches/kbl-ce5300-ehci.patch` for stage 1; both are
+  QEMU-validated and await AS-202TE hardware validation. Their `flasher/`
+  Rust modules show a no-serial MFH editing design.
 
 ## 3. AS-6xx / AS31xx family (UEFI/GRUB, x86_64) — different approach
 
@@ -233,7 +238,8 @@ relevance to this project.
   https://lkml.indiana.edu/hypermail/linux/kernel/2610.3/07869.html
   - Upstream EHCI quirk for CE5300 SoCs (`192e:0101` revision >= 6) from
     Joseph Telaak (openHC author); evidence that CE5300 platform fixes are
-    reaching mainline.
+    reaching mainline. We apply the two-patch series (`drivers-ce/ehci/`) to
+    the Alpine `v7.3.11` EHCI modules and the 3.4.26 stage-1 bootstrap.
 - **Debian-on-older-Thecus heritage** (same "replace vendor NAS firmware"
   playbook): N2100 (Intel IOP, RedBoot recovery, Debian packages)
   https://cyrius.com/debian/iop/n2100/ and N5200 Debian install write-up
@@ -305,10 +311,12 @@ relevance to this project.
   drivers (I2C_PXA_PCI, GPIO_INTELCE, ce5xx SPI, watchdog) to a modern
   kernel. The ASUSTOR forum thread above documents the official config
   usage policy.
-- **Upstream EHCI quirk for CE5300** (LKML patch above, GPL-2.0) — note it
-  for real-hardware USB bring-up: our boot log shows three CE5300 EHCI
-  controllers (`0000:01:0d.0/.1/.2`); check whether the `192e:0101`
-  revision quirk applies on the board.
+- **Upstream EHCI quirk for CE5300** (LKML patches above, GPL-2.0) —
+  implemented for Alpine `v7.3.11` (`out/ce-ehci/ehci-hcd.ko` +
+  `ehci-pci.ko`, replacing the stock modules in the CE image) and for the
+  stage-1 bootstrap; our boot log shows the three CE5300 EHCI controllers
+  (`0000:01:0d.0/.1/.2`) reporting `USB 0.0 started`, the symptom these
+  patches fix. Real-hardware confirmation still pending.
 - **`billysimons/control4` boot dump** — independent CE5310 boot log on a
   modern kernel; use it to cross-check our CE5300 platform/GPIO/ACPI
   expectations when writing board notes for the modern-kernel port.

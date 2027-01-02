@@ -1,0 +1,85 @@
+diff --git a/drivers/usb/host/ehci-hcd.c b/drivers/usb/host/ehci-hcd.c
+index bb73df6..f8d6418 100644
+--- a/drivers/usb/host/ehci-hcd.c
++++ b/drivers/usb/host/ehci-hcd.c
+@@ -206,6 +206,12 @@ static int tdi_in_host_mode (struct ehci_hcd *ehci)
+ 	u32 __iomem	*reg_ptr;
+ 	u32		tmp;
+ 
++	if (ehci->has_usbmode_ex) {
++		reg_ptr = (u32 __iomem *)(((u8 __iomem *)ehci->regs) + USBMODE_EX);
++		tmp = ehci_readl(ehci, reg_ptr);
++		return (tmp & USBMODE_EX_HC) == USBMODE_EX_HC;
++	}
++
+ 	reg_ptr = (u32 __iomem *)(((u8 __iomem *)ehci->regs) + USBMODE);
+ 	tmp = ehci_readl(ehci, reg_ptr);
+ 	return (tmp & 3) == USBMODE_CM_HC;
+diff --git a/drivers/usb/host/ehci-pci.c b/drivers/usb/host/ehci-pci.c
+index fec7361..7ca371b 100644
+--- a/drivers/usb/host/ehci-pci.c
++++ b/drivers/usb/host/ehci-pci.c
+@@ -37,6 +37,16 @@
+ 
+ /*-------------------------------------------------------------------------*/
+ 
++/* The TDI EHCI core in the Intel CE5300 SoCs (192e:0101, rev >= 6)
++ * has no EHCI registers at PCI config 0x60: those bytes shadow BAR3,
++ * and host mode is selected in USBMODE_EX rather than USBMODE. */
++static inline int is_intel_ce_tdi(struct pci_dev *pdev)
++{
++	return pdev->vendor == PCI_VENDOR_ID_TDI &&
++	       pdev->device == PCI_DEVICE_ID_TDI_EHCI &&
++	       pdev->revision >= 0x6;
++}
++
+ /* called after powerup, by probe or system-pm "wakeup" */
+ static int ehci_pci_reinit(struct ehci_hcd *ehci, struct pci_dev *pdev)
+ {
+@@ -68,10 +78,13 @@ static int ehci_pci_setup(struct usb_hcd *hcd)
+ 	/*
+ 	 * CE5300 USB controller has some extensions similar with Moorestown
+ 	 * such as host mode control, device speed report and power management.
+-	 * So set ehci->has_hostpc to utilize the support code for Moorestown.
++	 * So set ehci->has_hostpc to utilize the support code for Moorestown,
++	 * and read host mode back from USBMODE_EX (USBMODE reads 0 here).
+ 	*/
+-	if((pdev->device == 0x101) && (pdev->revision >= 0x6))
++	if (is_intel_ce_tdi(pdev)) {
+ 		ehci->has_hostpc = 1;
++		ehci->has_usbmode_ex = 1;
++	}
+ #endif
+ 
+ 	switch (pdev->vendor) {
+@@ -298,7 +311,8 @@ static int ehci_pci_setup(struct usb_hcd *hcd)
+ 	}
+ 
+ 	/* Serial Bus Release Number is at PCI 0x60 offset */
+-	pci_read_config_byte(pdev, 0x60, &ehci->sbrn);
++	if (!is_intel_ce_tdi(pdev))
++		pci_read_config_byte(pdev, 0x60, &ehci->sbrn);
+ 	if (pdev->vendor == PCI_VENDOR_ID_STMICRO
+ 	    && pdev->device == PCI_DEVICE_ID_STMICRO_USB_HOST)
+ 		ehci->sbrn = 0x20; /* ConneXT has no sbrn register */
+@@ -308,7 +322,7 @@ static int ehci_pci_setup(struct usb_hcd *hcd)
+ 	 * can be removed on 17 Dec 2009 if the dev_warn() hasn't
+ 	 * been triggered by then.
+ 	 */
+-	if (!device_can_wakeup(&pdev->dev)) {
++	if (!device_can_wakeup(&pdev->dev) && !is_intel_ce_tdi(pdev)) {
+ 		u16	port_wake;
+ 
+ 		pci_read_config_word(pdev, 0x62, &port_wake);
+diff --git a/drivers/usb/host/ehci.h b/drivers/usb/host/ehci.h
+index 2694ed6..8273e90 100644
+--- a/drivers/usb/host/ehci.h
++++ b/drivers/usb/host/ehci.h
+@@ -159,6 +159,7 @@ struct ehci_hcd {			/* one per controller */
+ 	#define OHCI_HCCTRL_LEN         0x4
+ 	__hc32			*ohci_hcctrl_reg;
+ 	unsigned		has_hostpc:1;
++	unsigned		has_usbmode_ex:1; /* host mode is in USBMODE_EX */
+ 	unsigned		has_lpm:1;  /* support link power management */
+ 	unsigned		has_ppcd:1; /* support per-port change bits */
+ 	u8			sbrn;		/* packed release number */

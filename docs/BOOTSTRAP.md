@@ -86,6 +86,15 @@ The build script also:
   `CONFIG_PHYSICAL_ALIGN=0x400000`;
 - builds with `KCFLAGS="-mno-movbe -fno-pic -fno-pie -fcommon ..."`.
 
+`bootstrap/patches/kbl-ce5300-ehci.patch` carries the CE5300/TDI EHCI fixes
+(openHC 0014) into 3.4.26: skip the SBRN (`0x60`) and port-wake (`0x62`) PCI
+config reads that shadow BAR3 on `192e:0101` rev >= 6, and make
+`tdi_in_host_mode()` read host mode from `USBMODE_EX` (`has_usbmode_ex`) when
+`CONFIG_GEN3_USB` enables `has_hostpc`. Without this the EHCI controllers
+report `USB 0.0 started` and are not halted on shutdown/kexec. The build
+script applies both patches automatically, and `test_bootstrap_l3.sh` /
+`test_alpine_usb_qemu.sh` re-run the QEMU USB paths with it.
+
 ## Stage-1 dumpflash and shell modes (2026-12-30)
 
 `bootstrap/init` now supports extra kernel-cmdline modes (default behaviour

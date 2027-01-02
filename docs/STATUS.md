@@ -147,11 +147,13 @@
 - **CE-mode Alpine USB image** (`CE_MODULES=1 scripts/build_alpine_usb.sh`):
   builds for the current Alpine repo kernel (`7.3.11-0-lts`, from the
   `linux-lts` apk, sha256-pinned) instead of the older pinned netboot
-  kernel, embeds the out-of-tree CE modules (`out/ce-drivers`,
-  `i2c-pxa`/`i2c-pxa-pci`) in the initramfs and rootfs module trees, and
-  adds the hardware bring-up services:
-  - `asustor-hwsetup` (boot, oneshot): explicitly loads the i2c modules
-    (deterministic, verbose - the generic `modules` service uses
+  kernel, embeds all out-of-tree CE modules (`out/ce-drivers`, including
+  `i2c-pxa`/`i2c-pxa-pci` and `pwm-ce5300`) and the CE5300-patched
+  `ehci-hcd`/`ehci-pci` pair (`out/ce-ehci`, replacing the stock modules) in
+  the initramfs and rootfs module trees, and adds the hardware bring-up
+  services:
+  - `asustor-hwsetup` (boot, oneshot): explicitly loads the i2c modules and
+    `pwm-ce5300` (deterministic, verbose - the generic `modules` service uses
     `modprobe -q` and its ordering is flaky for out-of-tree modules), then
     instantiates the LM63 fan controller (i2c-2 0x4c) and the DS1307 RTC
     (i2c-3 0x68) through the standard sysfs `new_device` interface;
@@ -165,8 +167,8 @@
   core/smbus, hwmon); the default (7.3.9) build keeps its previously
   validated module set byte-compatible. Validated in QEMU:
   `scripts/test_alpine_usb_qemu.sh` **PASS** in both modes (CE capture
-  `29_alpine-usb-ce-modules-PASS.log`), i2c modules verified loaded in the
-  guest over SSH.
+  `29_alpine-usb-ce-modules-PASS.log`), with i2c modules, `pwm-ce5300` and
+  the patched out-of-tree EHCI modules verified loaded in the guest over SSH.
 - **intelce-gpio ported and validated** (same pipeline as the i2c
   modules): modern gpiolib port of the CE53xx public GPIO controller
   (PCI `8086:2e67`, 4 banks x 32 GPIOs, CE5300 register model), reduced
@@ -178,9 +180,28 @@
   `intelce-wdt` (modern watchdog_core, PCI 0x094A) and `ce5xx-sflash`
   (modern spi_master transfer_one_message, PCI 0x08a0, legacy CSR mode,
   flash device instantiated via spi_new_device for the m25p80 stack);
-  originals in `reference-3.4-fork/`. All five CE modules now build
+  originals in `reference-3.4-fork/`. All six CE modules now build
   together (`scripts/build_ce_drivers.sh`) and load/unload on the real
   Alpine kernel in QEMU.
+- **CE5300 PWM port + CE5300 EHCI quirks (openHC)**:
+  - `drivers-ce/pwm/pwm-ce5300.c` ports openHC's 4-channel CE5300 PWM driver
+    (`8086:089f`, 27 MHz tick) to the 7.3.11 pwmchip API. Builds,
+    loads/unloads, and in the `CE_QEMU_TEST` variant binds a QEMU PCI device
+    and registers `pwmchip0` (`scripts/test_ce_bind_qemu.sh` **PASS**). The
+    CE image loads it without writing any channel (AS-202TE fan channel
+    mapping unverified; LM63 remains the primary fan path).
+  - `drivers-ce/ehci/openHC-0014-*.patch` are applied by
+    `scripts/build_ce_drivers.sh` to Linux `v7.3.11` EHCI sources and built
+    out-of-tree (`out/ce-ehci/ehci-hcd.ko`, `ehci-pci.ko`; `genksyms` is now
+    rebuilt as an ELF64 host tool by the script). The pair skips the SBRN/
+    port-wake reads that shadow BAR3 on TDI `192e:0101` rev >= 6 and adds
+    `has_hostpc` + `has_usbmode_ex`; the CE image replaces the stock modules
+    with them. `scripts/test_ce_ehci_qemu.sh` (QEMU `-device usb-ehci`)
+    asserts `USB 2.0 started` (not `USB 0.0`) and clean unload — **PASS**.
+  - `bootstrap/patches/kbl-ce5300-ehci.patch` applies the same skip +
+    `USBMODE_EX` host-mode readback to the 3.4.26 stage-1 kbl kernel;
+    `scripts/build_bootstrap.sh` applies it and the QEMU bootstrap/USB tests
+    re-passed (`test_bootstrap_l3.sh`, `test_alpine_usb_qemu.sh`).
 - **CE i2c driver port implemented and validated** (follow-up on
   `docs/ALPINE-HW-PORT.md`): `i2c-pxa` + `i2c-pxa-pci` (Linux `v7.3.11`
   base + openHC patches) build out-of-tree against the Alpine
@@ -238,15 +259,17 @@
   (stock kernel lacks fbcon/simplefb; SMD/GDL modules are proprietary and
   loaded late in Media mode).
 - Full QEMU chain to Alpine 3.25.1 userspace is **PASS**. Remaining offline:
-  build a production-ready Alpine USB image/system config (OpenRC, network,
-  SSH, storage, persistence, remove bench credentials) and validate on real
-  hardware after the flash dump.
-- Real hardware fan/RTC/LED/button support gaps in Alpine now have a mapped
-  plan (`docs/ALPINE-HW-PORT.md`): the I2C controller + GPIO + watchdog +
-  SPI-flash drivers come from the official ASUSTOR GPL drop (copied to
-  `drivers-ce/`), the buzzer is a stock PC speaker (`pcspkr`), and the fan
-  is i2c-dev userspace. The I2C controller port is the first and safety
-  critical piece; LED->GPIO map extraction from `asleddrv.ko` remains.
+  harden the production Alpine USB image/system config (`BENCH_MODE=0`
+  already removes bench credentials) and validate on real hardware after the
+  flash recovery rehearsal.
+- Real hardware driver support in Alpine is implemented and QEMU-validated
+  (`docs/ALPINE-HW-PORT.md`): I2C (`i2c-pxa`/`i2c-pxa-pci`), GPIO, watchdog,
+  SPI-flash, CE5300 PWM (openHC port, no automatic writes), CE5300-patched
+  EHCI host modules (CE image + stage-1 bootstrap), buzzer (stock PC
+  speaker), LED map (`docs/ASLED-MAP.md`), and LM63 fan/RTC bring-up
+  services. Still to validate on the board: real I2C bus numbering/LM63 fan
+  loop, RTC, LEDs/buttons, watchdog, SPI flash read, PWM channel mapping and
+  EHCI USB boot/kexec.
 - Note: the rebuilt 3.4.26 kernel works direct in QEMU and as kexec stage 1,
   but hangs in QEMU if used itself as the kexec stage-2 target; the official
   ADM kernel and Alpine 7.3.9 kernel work as stage 2. See `docs/BOOTSTRAP.md`.

@@ -29,6 +29,8 @@ ok=0
 SSH_CMD='echo ALPINE_USB_SSH_OK; id; uname -a; cat /etc/alpine-release; ip -4 addr show eth0 | head -4'
 if [ -e "$ROOT/out/alpine-usb/ce-mode" ]; then
     SSH_CMD="$SSH_CMD; lsmod | grep -q i2c_pxa && echo I2CPXA_MODULES_OK || echo I2CPXA_MODULES_MISSING"
+    SSH_CMD="$SSH_CMD; lsmod | grep -q pwm_ce5300 && echo PWM_MODULE_OK || echo PWM_MODULE_MISSING"
+    SSH_CMD="$SSH_CMD; dmesg | grep -q 'ehci_hcd: loading out-of-tree module' && echo EHCI_OUTOFTREE_OK || echo EHCI_OUTOFTREE_MISSING"
 fi
 for _ in $(seq 1 120); do
     if ssh -i "$KEY" -p "$PORT" \
@@ -80,6 +82,20 @@ if grep -aq I2CPXA_MODULES_MISSING "$WORK/ssh.log" 2>/dev/null; then
 fi
 if grep -aq I2CPXA_MODULES_OK "$WORK/ssh.log" 2>/dev/null; then
     echo "i2c modules loaded in guest: OK"
+fi
+if grep -aq PWM_MODULE_MISSING "$WORK/ssh.log" 2>/dev/null; then
+    echo "RESULT: FAIL (pwm-ce5300 module not loaded in guest)" >&2
+    exit 1
+fi
+if grep -aq PWM_MODULE_OK "$WORK/ssh.log" 2>/dev/null; then
+    echo "pwm-ce5300 module loaded in guest: OK"
+fi
+if grep -aq EHCI_OUTOFTREE_MISSING "$WORK/ssh.log" 2>/dev/null; then
+    echo "RESULT: FAIL (patched out-of-tree ehci modules not loaded in guest)" >&2
+    exit 1
+fi
+if grep -aq EHCI_OUTOFTREE_OK "$WORK/ssh.log" 2>/dev/null; then
+    echo "patched EHCI modules loaded in guest: OK"
 fi
 grep -q "ALPINE_USB_SSH_OK" "$WORK/ssh.log" || {
     echo "missing SSH marker" >&2; cat "$WORK/ssh.log" >&2; exit 1

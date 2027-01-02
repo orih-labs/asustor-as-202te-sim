@@ -42,15 +42,16 @@ PY
 | Feature | Official 3.4.26 symbol | Bootstrap stage-1 | Alpine 3.25 x86 (modloop) | Modern-kernel status |
 |---|---|---|---|---|
 | Etron USB3 host | `USB_ETRON_HCD` (m), `USB_ETRON_HUB` (y), `USB_ETRON_UAS` (m) | built-in (`y`, `kbl_defconfig` + UAS via recovery config) | `xhci-pci.ko` (class alias `0c0330`), `uas.ko` | mainline binds by class; Etron quirks TBD on hardware |
-| CE5300 USB2 (EHCI) | `USB_XHCI_HCD` (y), EHCI core + `USB_EHCI_TT_NEWSCHED`, `GEN3_USB` (y) | EHCI/UHCI enabled | `ehci-pci.ko` | LKML patch "Skip SBRN and port-wake reads on Intel CE5300" pending upstream merge (see PRIOR-ART) |
+| CE5300 USB2 (EHCI) | `USB_XHCI_HCD` (y), EHCI core + `USB_EHCI_TT_NEWSCHED`, `GEN3_USB` (y) | EHCI/UHCI enabled + CE5300 quirk patch (kbl) | stock `ehci-pci.ko` lacks quirks; CE image uses patched `ehci-hcd`/`ehci-pci` pair | LKML patches "Skip SBRN and port-wake reads" + "Set has_hostpc" (openHC 0014) applied out-of-tree and to stage-1; hardware pending |
 | GBE `8086:2e6e` | `E1000` (y) + `E1000E` (y) | `E1000=y` | `e1000.ko` (alias `2E6E`) | mainline supports; ASUSTOR "Real Phy Mode" patch is CE2600-only |
 | SATA AHCI | `ATA=y`, `SCSI=y`, `BLK_DEV_SD=y`, `SATA_AHCI=y`, `SATA_PMP=y` | via `kbl_recovery.config` | `ahci.ko`/`libahci.ko`/`libata.ko` (generic class alias) | mainline AHCI, generic class match |
 | MD/RAID | `MD=y`, `BLK_DEV_MD=y`, `MD_AUTODETECT=y`, RAID0/1/10/456 (y), linear (y) | via `kbl_recovery.config` | `md-mod` built-in + `raid*.ko` | standard mdadm-compatible |
-| SPI-NOR flash | `MTD=y` + `MTD_CHAR/BLKDEVS/BLOCK` + `MTD_M25P80=y` + `SPI_CE5XX_SPI_FLASH=y` (driver `ce5xx-spi-flash`) | via `kbl_recovery.config` | **not present** (no `ce5xx` driver in mainline/Alpine) | port from `liwei/asustor-linux-3.4.26` / openHC (`spi-ea-ce5xx`) or use ADM `/dev/mtd*` path |
-| PXA I2C (`8086:2e68`) | `I2C_PXA_PCI=y` (+ `I2C_CHARDEV=y`, `I2C_BOARDINFO=y`) | not needed pre-kexec | **not present** (no `CONFIG_I2C_PXA`/`i2c-pxa-pci` in Alpine x86 config) | port `i2c-pxa-pci.c` (or openHC patches); needed for LM63 fan + DS1307 RTC |
-| CE5300 GPIO (`8086:2e67`) | `GPIO_INTELCE=y` (banks 0..127, sysfs gpiochip) | not needed pre-kexec | **not present** | port `drivers/gpio/intelce-gpio.c` + `ce5300-gpio.c`, or userspace `/dev/mem` path from `libce5300drv` RE |
+| SPI-NOR flash | `MTD=y` + `MTD_CHAR/BLKDEVS/BLOCK` + `MTD_M25P80=y` + `SPI_CE5XX_SPI_FLASH=y` (driver `ce5xx-spi-flash`) | via `kbl_recovery.config` | stock module absent; out-of-tree `ce5xx_sflash` port built by `scripts/build_ce_drivers.sh` | ASUSTOR driver ported (`drivers-ce/spi/`), QEMU load test pass; hardware read pending |
+| PXA I2C (`8086:2e68`) | `I2C_PXA_PCI=y` (+ `I2C_CHARDEV=y`, `I2C_BOARDINFO=y`) | not needed pre-kexec | stock module absent; out-of-tree `i2c-pxa` + `i2c-pxa-pci` built by `scripts/build_ce_drivers.sh` | openHC 7.3 patches ported (`drivers-ce/i2c/`); needed for LM63 fan + DS1307 RTC; hardware bus numbering pending |
+| CE5300 GPIO (`8086:2e67`) | `GPIO_INTELCE=y` (banks 0..127, sysfs gpiochip) | not needed pre-kexec | stock module absent; out-of-tree `intelce_gpio` port (`drivers-ce/gpio/`) | ported to modern gpiolib, QEMU load/bind pass; LEDs/buttons hardware pending |
+| CE5300 PWM (`8086:089f`) | vendor `pwm-ce5300` via `/dev/mem` (not mainline) | not needed pre-kexec | `CONFIG_PWM=y`; driver absent | openHC port `drivers-ce/pwm/pwm-ce5300.c` built/tested; AS-202TE fan channel unverified, no automatic writes |
 | CPU temperature | via `msr`/coretemp path (`X86_MCE_INTEL=y`) | n/a | `msr.ko`, `coretemp.ko` (included in our image) | mainline works (MSR `0x19c` per ADM RE) |
-| Watchdog | `intelce_wdt` driver exists in the 3.4.26 tree but is **not enabled** in the official i386 config | not enabled | **not present** | optional port; not needed for basic NAS operation |
+| Watchdog | `intelce_wdt` driver exists in the 3.4.26 tree but is **not enabled** in the official i386 config | not enabled | stock module absent; out-of-tree `intelce_wdt` port (`drivers-ce/watchdog/`) | QEMU load pass; optional, not needed for basic NAS operation |
 | Serial console | `SERIAL_8250_PCI=y`, `SERIAL_8250_PNP=y` | enabled | built-in `8250` | standard |
 | ext4 attributes | `EXT4_FS_XATTR/POSIX_ACL/SECURITY=y` | via `kbl_recovery.config` | standard ext4 | standard |
 

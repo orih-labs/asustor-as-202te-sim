@@ -17,7 +17,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="${KBL_SRC:-$ROOT/third_party/asustor-kbl}"
 OUT="${1:-$ROOT/out/bootstrap}"
-PATCH="$ROOT/bootstrap/patches/asustor-kbl-modern-gcc.patch"
+PATCHES=(
+    "$ROOT/bootstrap/patches/asustor-kbl-modern-gcc.patch"
+    "$ROOT/bootstrap/patches/kbl-ce5300-ehci.patch"
+)
 JOBS="${JOBS:-$(nproc)}"
 
 if [ ! -d "$SRC" ]; then
@@ -25,15 +28,17 @@ if [ ! -d "$SRC" ]; then
     git clone https://github.com/liwei/asustor-kbl "$SRC"
 fi
 
-echo "== applying modern-gcc patch (if not already applied) =="
-if git -C "$SRC" apply --check "$PATCH" 2>/dev/null; then
-    git -C "$SRC" apply "$PATCH"
-elif git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null; then
-    echo "patch already applied"
-else
-    echo "ERROR: patch does not apply cleanly to $SRC" >&2
-    exit 1
-fi
+for PATCH in "${PATCHES[@]}"; do
+    echo "== applying $(basename "$PATCH") (if not already applied) =="
+    if git -C "$SRC" apply --check "$PATCH" 2>/dev/null; then
+        git -C "$SRC" apply "$PATCH"
+    elif git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null; then
+        echo "patch already applied"
+    else
+        echo "ERROR: $PATCH does not apply cleanly to $SRC" >&2
+        exit 1
+    fi
+done
 # Old kernel only knows compiler-gcc3.h/gcc4.h; alias the host gcc major
 # version (13, 14, ...) to the gcc4 compatibility header.
 GCC_MAJOR="$(gcc -dumpversion | cut -d. -f1)"

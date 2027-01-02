@@ -242,19 +242,30 @@ ip addr                        # eth0 DHCP address
 ip route
 rc-service asustor-hwsetup status
 rc-service asustor-fan status
-dmesg | grep -iE 'lm63|rtc-ds1307|i2c-pxa|intelce_gpio|intelce_wdt|ce5xx'
+dmesg | grep -iE 'lm63|rtc-ds1307|i2c-pxa|intelce_gpio|intelce_wdt|ce5xx|pwm|ehci|out-of-tree'
 ls /sys/bus/i2c/devices/       # expect i2c-2 (lm63 0x4c) and i2c-3 (ds1307 0x68)
 cat /sys/class/hwmon/hwmon*/fan1_input
 cat /sys/class/hwmon/hwmon*/pwm1
+ls /sys/class/pwm/             # pwm-chip for 8086:089f; read-only check, do not write yet
 buzzctrl findme                # short beep (if you want to test the buzzer)
-lsmod                          # i2c-pxa, i2c-pxa-pci, lm63, rtc-ds1307, ...
+lsmod                          # i2c-pxa, i2c-pxa-pci, pwm-ce5300, lm63, rtc-ds1307, ...
 ```
+
+The CE image replaces Alpine's stock `ehci-hcd`/`ehci-pci` modules with
+CE5300-patched builds; their unsigned-signature note and the
+`loading out-of-tree module taints kernel` message in `dmesg` are expected.
+On the real EHCI controllers the patched driver should report `USB 2.0
+started` (not `USB 0.0 started`); validate USB boot/kexec on hardware.
 
 Hardware note: the fan-control loop (`/usr/sbin/asustor-fan.sh`, config
 `/etc/asustor-fan.conf`) is conservative and fails safe to 100% PWM if the
 LM63 reports 0 RPM while PWM > 0. Watch the first boot on the serial
 console and confirm the fan actually responds before leaving the NAS
-unattended.
+unattended. The CE image also loads `pwm-ce5300` (CE5300 PWM controller
+`01:0b.6`) so its pwmchip is visible, but it never writes PWM channels
+automatically: the AS-202TE fan channel mapping is unverified and the LM63
+remains the primary fan path. Do not write `pwmchip*` until you have
+confirmed the fan wiring/channel with thermal monitoring.
 
 Optional pieces not installed by the image:
 
@@ -291,12 +302,14 @@ would boot and drop to its BusyBox shell if no Alpine boot files are found.
 The offline chain is complete (see `docs/STATUS.md`), but these still need
 a board run:
 
-- USB boot and kexec into Alpine on the real board (real EHCI/Etron xHCI
-  quirks; QEMU only covers EHCI with a synthetic disk).
+- USB boot and kexec into Alpine on the real board (CE5300-patched
+  `ehci-hcd`/`ehci-pci` and Etron xHCI quirks; QEMU only covers generic EHCI
+  with a synthetic disk).
 - LM63 fan control / DS1307 RTC via the ported `i2c-pxa-pci` and the actual
   I2C bus numbering (image assumes LM63 on `i2c-2` 0x4c, DS1307 on `i2c-3`
   0x68).
-- LEDs/buttons/watchdog/SPI-flash and the CE image's DHCP/e1000/ahci paths.
+- LEDs/buttons/watchdog/SPI-flash, the CE5300 PWM channel mapping, and the
+  CE image's DHCP/e1000/ahci paths.
 - CEFDK shell `spi_flash rd/wr`/`tftp` rehearsal for the recovery path.
 
 ## Related documents

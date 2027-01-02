@@ -98,7 +98,8 @@ as mine, so I decided to try it myself. What do I have to lose?
   `fwupdate fwupdate` flow tests.
 - `scripts/build_mtdmock.sh` — builds `sim/mtdmock/libfakemtd.so`.
 - `bootstrap/init` — USB-by-UUID/label kexec init script for the external
-  bootstrap initramfs; `bootstrap/patches/` has the modern-gcc patch set.
+  bootstrap initramfs; `bootstrap/patches/` has the modern-gcc patch set and
+  the CE5300 EHCI quirk patch for stage-1.
 - `scripts/build_bootstrap.sh` — builds the patched i386 bootstrap `bzImage`
   and external `initramfs.cpio.gz` (from `asustor-kbl`), applying
   `bootstrap/kbl_recovery.config` (SPI-NOR/MTD, AHCI, MD/RAID, ext4 attrs)
@@ -112,10 +113,14 @@ as mine, so I decided to try it myself. What do I have to lose?
 - `scripts/test_alpine_l3.sh` — full QEMU L3 test: bootstrap -> kexec ->
   Alpine Linux 3.25.1 x86 kernel/initramfs -> ext4 rootfs -> userspace on
   ttyS0.
+- `scripts/build_ce_drivers.sh` — builds the out-of-tree CE5315 modules
+  (I2C, GPIO, watchdog, SPI-flash, PWM) and the CE5300-patched
+  `ehci-hcd`/`ehci-pci` pair against the Alpine `7.3.11-0-lts` headers;
+  `--test` also runs the QEMU load/unload test.
 - `scripts/build_alpine_usb.sh` — builds a 256 MB validation USB image;
   `CE_MODULES=1` builds the hardware variant (repo kernel `7.3.11-0-lts`,
-  CE i2c modules, LM63/DS1307 bring-up services, fan-control loop) for the
-  real AS-202TE.
+  CE modules + CE5300-patched EHCI modules, LM63/DS1307 bring-up services,
+  fan-control loop) for the real AS-202TE.
   (`out/alpine-usb/alpine-usb.img`) with Alpine 3.25.1 x86 + OpenRC + serial
   getty + DHCP networking + SSH server (bench root/root and test key), plus
   storage/RAID/filesystem and AS-202TE hardware-monitor/RTC modules, usable
@@ -131,8 +136,9 @@ as mine, so I decided to try it myself. What do I have to lose?
   `ADM_WEB_PORTAL=1` to also bind `/usr/builtin`).
 - `scripts/test_adm_web_qemu.sh` — automated check of that stack.
 - `drivers-ce/` — GPL kernel drivers for the AS-202TE hardware (I2C, GPIO,
-  SPI flash, watchdog), copied from the official ASUSTOR GPL drop; see
-  `docs/ALPINE-HW-PORT.md`.
+  SPI flash, watchdog) from the official ASUSTOR GPL drop, plus the
+  openHC-derived `pwm-ce5300` driver and CE5300 EHCI patches; see
+  `docs/ALPINE-HW-PORT.md` and `drivers-ce/README.md`.
 - `scripts/test_bootstrap_dump.sh` — QEMU test of the stage-1
   `bootstrap=dumpflash` / `bootstrap=shell` modes (no MTD in QEMU; real dump
   path validated on hardware later).
@@ -186,7 +192,7 @@ each push). Nothing is committed to git:
 
 | artifact | contents |
 |---|---|
-| `ce-drivers` | `out/ce-drivers/*.ko` (production modules: `i2c-pxa`, `i2c-pxa-pci`, `intelce_gpio`, `intelce_wdt`, `ce5xx_sflash`) and `out/ce-drivers-test/*.ko` (QEMU-bind test variants with `CE_QEMU_TEST` PCI IDs) |
+| `ce-drivers` | `out/ce-drivers/*.ko` (production modules: `i2c-pxa`, `i2c-pxa-pci`, `intelce_gpio`, `intelce_wdt`, `ce5xx_sflash`, `pwm-ce5300`), `out/ce-drivers-test/*.ko` (QEMU-bind test variants with `CE_QEMU_TEST` PCI IDs) and `out/ce-ehci/*.ko` (CE5300-patched `ehci-hcd`/`ehci-pci`, deployed as a pair) |
 | `buzzctrl` | `buzzctrl` - static i386 binary (PC-speaker buzzer tool) |
 | `alpine-usb-ce` | `alpine-usb.img` (256 MB, CE modules + buzzctrl embedded), `.sha256`, `kernel-version.txt`, `README.txt` |
 
@@ -229,15 +235,18 @@ with output assertions:
   userspace marker.
 - `scripts/test_alpine_usb_qemu.sh` - full CE USB image: OpenRC -> DHCP ->
   SSH login as root; checks release, kernel, network and that the CE i2c
-  modules loaded.
+  modules, `pwm-ce5300` and patched out-of-tree EHCI modules loaded.
 - `python3 sim/board_sim.py all --synthetic` - the complete flash procedure
   against a **generated** factory-like baseline flash (no flash dump): real
   `fwupdate` update with `bootstrap.img`, boot from the updated autoscript
   into the Alpine USB image (kexec + SSH), rollback of the baseline regions,
   and boot of the restored baseline kernel (marker initramfs).
 - in the `ce-drivers` job: `scripts/test_ce_bind_qemu.sh` - the
-  `CE_QEMU_TEST` modules bind to QEMU PCI devices and exercise GPIO MMIO via
-  sysfs; plus `scripts/test_ce_drivers_qemu.sh` for module load/unload.
+  `CE_QEMU_TEST` modules bind to QEMU PCI devices, exercise GPIO MMIO via
+  sysfs and register the PWM pwmchip; `scripts/test_ce_drivers_qemu.sh` for
+  module load/unload; and `scripts/test_ce_ehci_qemu.sh` for the patched
+  `ehci-hcd`/`ehci-pci` pair with QEMU `-device usb-ehci` (asserts
+  `USB 2.0 started`, not `USB 0.0`).
 
 The CI downloads the public official `X86_3.5.9.RWM1.img` (sha256 pinned)
 for the real `fwupdate` sysroot and `builtin.tgz` - no extracted vendor
@@ -263,12 +272,19 @@ locally.
   (0x27c730), ramdisk `0x3ed1de` (0xc12278).
 - Real `fwupdate` update flow reproduces these exact offsets and writes valid
   MFH/autoscript/sysparam/kernel/ramdisk into the fake flash (`l2update.py`).
-- USB kexec bootstrap (Linux 3.4.26 `asustor-kbl` patched for gcc 14) builds,
-  scans an ext4 USB boot partition by label/UUID, kexecs into a stage-2 kernel
-  in QEMU (`test_bootstrap_l3.sh` PASS), and its custom `.img` is accepted and
-  written by real `fwupdate` (`l2bootstrap.py` PASS). The full QEMU chain now
-  reaches **Alpine Linux 3.25.1 x86 userspace** on ttyS0
-  (`test_alpine_l3.sh` PASS). See `docs/BOOTSTRAP.md`.
+- USB kexec bootstrap (Linux 3.4.26 `asustor-kbl` patched for gcc 14 + CE5300
+  EHCI quirks) builds, scans an ext4 USB boot partition by label/UUID, kexecs
+  into a stage-2 kernel in QEMU (`test_bootstrap_l3.sh` PASS), and its custom
+  `.img` is accepted and written by real `fwupdate` (`l2bootstrap.py` PASS).
+  The full QEMU chain now reaches **Alpine Linux 3.25.1 x86 userspace** on
+  ttyS0 (`test_alpine_l3.sh` PASS). See `docs/BOOTSTRAP.md`.
+- CE5300 PWM controller (`8086:089f`, 4 channels, 27 MHz tick) is exposed via
+  the openHC-derived `pwm-ce5300` port; loaded read-only in the CE image
+  because the AS-202TE fan channel mapping is unverified (LM63 remains the
+  primary fan path). The three CE5300 EHCI controllers need openHC's 0014
+  fixes (skip SBRN/port-wake config reads that shadow BAR3; `has_hostpc` +
+  `has_usbmode_ex`); the CE image ships patched `ehci-hcd`/`ehci-pci` modules
+  and stage-1 carries the same patch, both QEMU-validated.
 - Serial console is **inverted TTL UART 115200 8N1** (idle low, start bit
   high); FT232 hardware UART shows garbage, but D2XX bit-bang at 800 kbaud with
   software decode recovers the full boot log.

@@ -31,7 +31,8 @@ QEMU_USER="${QEMU_USER:-$ROOT/sim/tools/qemu/root/usr/bin/qemu-i386}"
 # CE_MODULES=1: build for the current Alpine repo kernel (7.3.11-0-lts)
 # instead of the pinned 3.25.1 netboot kernel (7.3.9-0-lts) and embed the
 # CE5315 hardware modules (out/ce-drivers, built by
-# scripts/build_ce_drivers.sh) plus the asustor fan/RTC services.
+# scripts/build_ce_drivers.sh), the CE5300-patched EHCI modules
+# (out/ce-ehci, same build script) plus the asustor fan/RTC services.
 # This is the image variant for the real AS-202TE (fan + RTC support);
 # the default build stays identical to before (QEMU validation only).
 CE_MODULES="${CE_MODULES:-0}"
@@ -57,8 +58,8 @@ fetch() {
 }
 
 if [ "$CE_MODULES" = 1 ]; then
-    [ -d "$ROOT/out/ce-drivers" ] || {
-        echo "CE_MODULES=1 needs out/ce-drivers; run scripts/build_ce_drivers.sh" >&2
+    [ -d "$ROOT/out/ce-drivers" ] && [ -f "$ROOT/out/ce-ehci/ehci-pci.ko" ] || {
+        echo "CE_MODULES=1 needs out/ce-drivers and out/ce-ehci; run scripts/build_ce_drivers.sh" >&2
         exit 1
     }
     fetch "$CE_KERNEL_APK" "$REPO/$CE_KERNEL_APK" "$CE_KERNEL_APK_SHA"
@@ -177,12 +178,28 @@ for m in $MODS; do
     cp "$WORK/modloop/modules/$KERNEL_VER/$m" "$dst"
 done
 if [ "$CE_MODULES" = 1 ]; then
-    # CE5315 hardware modules (i2c controller + glue) into the boot tree so
-    # they are present before switch_root as well (fan/RTC safety).
+    # CE5315 hardware modules into the boot tree so they are present before
+    # switch_root as well (fan/RTC safety); place each under its subsystem.
     for ko in "$ROOT"/out/ce-drivers/*.ko; do
-        dst="$WORK/initramfs/usr/lib/modules/$KERNEL_VER/kernel/drivers/i2c/busses/$(basename "$ko")"
+        case "$(basename "$ko")" in
+            i2c-pxa*.ko)    subdir=drivers/i2c/busses ;;
+            intelce_gpio.ko) subdir=drivers/gpio ;;
+            intelce_wdt.ko) subdir=drivers/watchdog ;;
+            ce5xx_sflash.ko) subdir=drivers/spi ;;
+            pwm-ce5300.ko)  subdir=drivers/pwm ;;
+            *)              subdir=drivers/misc ;;
+        esac
+        dst="$WORK/initramfs/usr/lib/modules/$KERNEL_VER/kernel/$subdir/$(basename "$ko")"
         mkdir -p "$(dirname "$dst")"
         cp "$ko" "$dst"
+    done
+    # Replace the stock Alpine ehci-hcd/ehci-pci with the CE5300-patched
+    # builds (skip SBRN/port-wake config reads that shadow a BAR, has_hostpc
+    # + has_usbmode_ex). Needed before switch_root because root is on USB.
+    for ko in ehci-hcd ehci-pci; do
+        dst="$WORK/initramfs/usr/lib/modules/$KERNEL_VER/kernel/drivers/usb/host/$ko.ko"
+        mkdir -p "$(dirname "$dst")"
+        cp "$ROOT/out/ce-ehci/$ko.ko" "$dst"
     done
 fi
 depmod -b "$WORK/initramfs" "$KERNEL_VER"
@@ -360,10 +377,12 @@ log() { echo "asustor-hwsetup: $*" >&2; }
 # Load the CE i2c modules explicitly and verbosely: the generic 'modules'
 # service uses modprobe -q (silent failures) and its ordering relative to
 # hwdrivers is not deterministic; this makes the hardware bring-up reliable.
-for m in i2c-pxa i2c-pxa-pci; do
-    if ! grep -q "^$m " /proc/modules 2>/dev/null; then
+for m in i2c-pxa i2c-pxa-pci pwm-ce5300; do
+    # /proc/modules normalizes '-' to '_' in module names.
+    modname=$(echo "$m" | tr '-' '_')
+    if ! grep -q "^$modname " /proc/modules 2>/dev/null; then
         modprobe "$m" 2>&1 | while read -r l; do log "modprobe $m: $l"; done
-        grep -q "^$m " /proc/modules 2>/dev/null \
+        grep -q "^$modname " /proc/modules 2>/dev/null \
             && log "$m loaded" || log "ERROR: $m failed to load"
     else
         log "$m already loaded"

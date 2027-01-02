@@ -23,9 +23,22 @@ the real Alpine `7.3.11-0-lts` kernel in QEMU —
 | `gpio/` | `intelce-gpio` | GPIO controller (PCI `8086:2e67`) — LEDs, buttons (GPIO 11/13/14) |
 | `spi/` | `ce5xx_spi_flash` | SPI-NOR MTD device (16 MiB S25FL129P1) for flash access from Linux |
 | `watchdog/` | `intelce_wdt` | Hardware watchdog |
+| `pwm/` | `pwm-ce5300` (openHC port) | CE5300 4-channel PWM controller (`8086:089f`) exposed as a pwmchip; fan fallback/hardware-check path, AS-202TE channel mapping unverified, no automatic writes |
+| `ehci/` | openHC 0014 EHCI patches | `ehci-pci`/`ehci-hcd` CE5300 (`192e:0101`, rev >= 6) quirks applied to Linux `v7.3.11` at build time (skip SBRN/port-wake reads that shadow a BAR; `has_hostpc` + `has_usbmode_ex`) |
 
-Provenance: all files are GPL-2.0, copyright Intel Corporation / ASUSTOR
-(upstream paths are listed in `docs/ALPINE-HW-PORT.md`). The newer ASUSTOR
-GPL drops (ADM 4.3.3 kernel 5.13, ADM 5.1.3 kernel 6.6) no longer contain
-these drivers (x86_64 Atom platforms), so this 3.4.26 drop is the only
-published source for them.
+`scripts/build_ce_drivers.sh` builds the six CE modules into
+`out/ce-drivers/` and the CE5300-patched EHCI pair into `out/ce-ehci/`.
+`CE_MODULES=1 scripts/build_alpine_usb.sh` embeds all of them in the
+initramfs/rootfs module tree (the patched `ehci-hcd.ko`/`ehci-pci.ko`
+replace Alpine's stock modules, which report `USB 0.0 started` on this
+hardware).
+
+Provenance: the ASUSTOR-derived drivers are GPL-2.0, copyright Intel
+Corporation / ASUSTOR (upstream paths are listed in `docs/ALPINE-HW-PORT.md`).
+The newer ASUSTOR GPL drops (ADM 4.3.3 kernel 5.13, ADM 5.1.3 kernel 6.6) no
+longer contain these drivers (x86_64 Atom platforms), so this 3.4.26 drop is
+the only published source for them. `drivers-ce/pwm/pwm-ce5300.c` and the
+`drivers-ce/ehci/` patches are from openHC (Joseph Telaak, GPL-2.0), ported
+to the Alpine `7.3.11-0-lts` kernel and tested offline in QEMU. The stage-1
+bootstrap (`bootstrap/patches/kbl-ce5300-ehci.patch`) carries the same EHCI
+fixes in the 3.4.26 kbl kernel.

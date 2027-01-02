@@ -1,7 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # test_ce_drivers_qemu.sh - boot the real Alpine 7.3.11 kernel in QEMU and
-# load/unload the CE5315 I2C modules built by scripts/build_ce_drivers.sh.
+# load/unload the CE5315 modules built by scripts/build_ce_drivers.sh
+# (I2C, GPIO, watchdog, SPI-flash, PWM).
 #
 # The QEMU machine has no 8086:2e68 PCI device, so i2c-pxa-pci simply finds
 # nothing to bind to; what this validates is that the modules parse, link
@@ -79,8 +80,10 @@ echo "___I2C-TEST-BEGIN___"
 /bin/busybox insmod /m/intelce_wdt.ko && echo "___WDT-LOADED___" || echo "___WDT-FAIL___"
 /bin/busybox insmod /m/spi-nor.ko.gz 2>/dev/null; /bin/busybox insmod /m/m25p80.ko.gz 2>/dev/null
 /bin/busybox insmod /m/ce5xx_sflash.ko && echo "___SFLASH-LOADED___" || echo "___SFLASH-FAIL___"
+/bin/busybox insmod /m/pwm-ce5300.ko && echo "___PWM-LOADED___" || echo "___PWM-FAIL___"
 echo "== loaded modules =="
 /bin/busybox cut -d' ' -f1 /proc/modules
+/bin/busybox rmmod pwm-ce5300 && echo "___PWM-RMMOD-OK___" || echo "___RMMOD0-FAIL___"
 /bin/busybox rmmod ce5xx_sflash && echo "___SFLASH-RMMOD-OK___" || echo "___RMMOD0-FAIL___"
 /bin/busybox rmmod m25p80 2>/dev/null; /bin/busybox rmmod spi-nor 2>/dev/null
 /bin/busybox rmmod intelce_wdt && echo "___WDT-RMMOD-OK___" || echo "___RMMOD0-FAIL___"
@@ -107,10 +110,12 @@ grep -aq '___I2CPPCI-LOADED___' qemu.log && \
 grep -aq '___I2CPPCI-RMMOD-OK___' qemu.log && \
 grep -aq '___I2CPXA-LOADED___' qemu.log && \
 grep -aq '___I2CPXA-RMMOD-OK___' qemu.log && \
+grep -aq '___PWM-LOADED___' qemu.log && \
+grep -aq '___PWM-RMMOD-OK___' qemu.log && \
 grep -aq '___I2C-TEST-END___' qemu.log && RESULT=0
 
 if [ "$RESULT" = 0 ]; then
-    echo "RESULT: PASS (i2c-pxa, i2c-pxa-pci, intelce_gpio, intelce_wdt and ce5xx_sflash load and unload on ${LTS_VER}-0-lts)"
+    echo "RESULT: PASS (i2c-pxa, i2c-pxa-pci, intelce_gpio, intelce_wdt, ce5xx_sflash and pwm-ce5300 load and unload on ${LTS_VER}-0-lts)"
 else
     echo "RESULT: FAIL" >&2
     exit 1
