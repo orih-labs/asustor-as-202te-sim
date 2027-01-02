@@ -77,10 +77,19 @@ cat > initrd/init <<'INIT'
 /bin/busybox mount -t sysfs sys /sys
 /bin/busybox mount -t devtmpfs devtmpfs /dev 2>/dev/null
 echo "___EHCI-TEST-BEGIN___"
-/bin/busybox insmod /m/usb-common.ko && echo "___USBCOMMON-LOADED___" || echo "___USBCOMMON-FAIL___"
-/bin/busybox insmod /m/usbcore.ko && echo "___USBCORE-LOADED___" || echo "___USBCORE-FAIL___"
-/bin/busybox insmod /m/ehci-hcd.ko && echo "___EHCICD-LOADED___" || echo "___EHCICD-FAIL___"
-/bin/busybox insmod /m/ehci-pci.ko && echo "___EHCIPCI-LOADED___" || echo "___EHCIPCI-FAIL___"
+load() {
+    if /bin/busybox insmod "/m/$1.ko"; then
+        echo "___$2-LOADED___"
+    else
+        echo "___$2-FAIL___"
+        /bin/busybox ls -l "/m/$1.ko"
+        /bin/busybox dmesg | /bin/busybox tail -n 6
+    fi
+}
+load usb-common USBCOMMON
+load usbcore USBCORE
+load ehci-hcd EHCICD
+load ehci-pci EHCIPCI
 echo "== ehci pci devices =="
 /bin/busybox ls /sys/bus/pci/drivers/ehci-pci/ 2>&1
 echo "== dmesg =="
@@ -100,11 +109,12 @@ set +e
 timeout 150 "$QSYS" -L "$QSHARE/qemu" -L "$QSHARE/seabios" \
     -m 512 -kernel vmlinuz-lts -initrd initrd.cpio.gz \
     -append "console=ttyS0" -nographic -no-reboot -nic none \
-    -device usb-ehci 2>&1 | tee qemu.log | grep -aE '___|ehci|USB [0-9]'
+    -device usb-ehci 2>&1 | tee qemu.log | grep -aE '___|ehci|USB [0-9]|insmod|module|usb-common|usbcore|disagrees|version magic|invalid module'
 set -e
 
 ok=1
-for m in ___EHCICD-LOADED___ ___EHCIPCI-LOADED___ \
+for m in ___USBCOMMON-LOADED___ ___USBCORE-LOADED___ \
+         ___EHCICD-LOADED___ ___EHCIPCI-LOADED___ \
          ___EHCIPCI-RMMOD-OK___ ___EHCICD-RMMOD-OK___ \
          ___EHCI-TEST-END___; do
     grep -aq "$m" qemu.log || { echo "missing: $m" >&2; ok=0; }
