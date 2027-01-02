@@ -25,7 +25,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${CE_BUILD_WORK:-/tmp/opencode/ce-build}"
 LTS_VER="7.3.11"
 ALPINE_PKG="https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86"
-KERNELORG="https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain"
+# Upstream stable-tree source files; raw.githubusercontent.com avoids the
+# kernel.org cgit rate limit seen on shared CI runners and is the fallback
+# direction if that is unavailable.
+KERNEL_BASES="
+https://raw.githubusercontent.com/gregkh/linux/v${LTS_VER}
+https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain
+"
 SRC="$ROOT/drivers-ce/i2c"
 OUT="$ROOT/out/ce-drivers"
 OUT_EHCI="$ROOT/out/ce-ehci"
@@ -36,6 +42,27 @@ DO_TEST=0
 command -v gcc >/dev/null || { echo "gcc not found" >&2; exit 1; }
 gcc -m32 -x c /dev/null -S -o /dev/null 2>/dev/null || {
     echo "gcc cannot target i386 (-m32); install gcc-multilib" >&2; exit 1
+}
+
+fetch_kernel_file() {
+    local rel="$1" out="$2" base url attempt
+    for base in $KERNEL_BASES; do
+        case "$base" in
+            *raw.githubusercontent*)
+                url="$base/$rel" ;;
+            *)
+                url="$base/$rel?h=v${LTS_VER}" ;;
+        esac
+        for attempt in 1 2 3; do
+            if curl -fsSL --connect-timeout 15 --max-time 60 \
+                --retry 2 --retry-delay 2 -o "$out" "$url"; then
+                return 0
+            fi
+            sleep $((attempt * 2))
+        done
+    done
+    echo "failed to fetch linux v${LTS_VER} $rel" >&2
+    return 1
 }
 
 mkdir -p "$WORK" "$OUT"
@@ -72,8 +99,8 @@ fi
 if [ "$need_tool_rebuild" = 1 ]; then
     echo "== rebuilding host tools (modpost/fixdev/genksyms) as ELF64 =="
     [ -e "$KDIR/scripts/mod/devicetable-offsets.c" ] || \
-        curl -fsSL -o "$KDIR/scripts/mod/devicetable-offsets.c" \
-            "$KERNELORG/scripts/mod/devicetable-offsets.c?h=v${LTS_VER}"
+        fetch_kernel_file scripts/mod/devicetable-offsets.c \
+            "$KDIR/scripts/mod/devicetable-offsets.c"
     KINCS="-I$KDIR/include -I$KDIR/include/generated -I$KDIR/include/generated/uapi -I$KDIR/include/uapi -I$KDIR/arch/x86/include -I$KDIR/arch/x86/include/generated -I$KDIR/arch/x86/include/uapi -I$KDIR/arch/x86/include/generated/uapi"
     # devicetable-offsets.h must be compiled with -m32 (i386 struct sizes)
     # and -std=gnu11 (kernel headers use `typedef _Bool bool`, which newer
@@ -157,8 +184,8 @@ if [ ! -f "$EHCI_CACHE/ehci-pci.c" ]; then
     echo "== fetching Linux v${LTS_VER} EHCI sources =="
     mkdir -p "$EHCI_CACHE"
     for f in $EHCI_FILES; do
-        curl -fsSL -o "$EHCI_CACHE/$f" \
-            "$KERNELORG/drivers/usb/host/$f?h=v${LTS_VER}"
+        [ -s "$EHCI_CACHE/$f" ] && continue
+        fetch_kernel_file "drivers/usb/host/$f" "$EHCI_CACHE/$f"
     done
 fi
 EHCI_BUILD="$WORK/ehci-build"
